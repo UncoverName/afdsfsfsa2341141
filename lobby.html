@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Лобби</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="min-h-screen text-white overflow-x-hidden relative">
+
+  <!-- Фоновые блобы -->
+  <div class="blob w-[500px] h-[500px]" style="background:rgba(60,60,90,0.18);top:-150px;left:-160px;"></div>
+  <div class="blob w-[440px] h-[440px]" style="background:rgba(50,50,80,0.14);bottom:-120px;right:-130px;"></div>
+
+  <!-- Навигация -->
+  <nav class="nav-bar">
+    <a href="index.html"      class="nav-btn">HOME</a>
+    <a href="randomizer.html" class="nav-btn">РАНДОМАЙЗЕР</a>
+    <a href="pvp.html"        class="nav-btn active">PVP</a>
+  </nav>
+
+  <!-- Контент -->
+  <div class="relative z-10 min-h-screen px-4 pt-24 pb-12">
+    <div class="w-full max-w-2xl mx-auto flex flex-col gap-5">
+
+      <!-- Инфо-панель лобби -->
+      <div class="lobby-info-bar">
+        <div id="lobby-title" class="lobby-title">ЛОББИ</div>
+        <div class="lobby-badges">
+          <span id="lobby-tag-badge" class="pvp-tag active small"></span>
+          <span id="lobby-priv-badge" class="lobby-privacy pub"></span>
+          <span id="lobby-role-badge" class="pvp-tag small" style="color:rgba(255,255,255,0.4);"></span>
+        </div>
+      </div>
+
+      <!-- Код лобби (только для приватных) -->
+      <div id="code-row" class="lobby-code-row hidden">
+        <div class="flex flex-col gap-1">
+          <span class="lobby-code-label">КОД ЛОББИ</span>
+          <span id="lobby-code" class="lobby-code-value">—</span>
+        </div>
+        <button id="copy-btn" class="btn-copy">КОПИРОВАТЬ</button>
+      </div>
+
+      <!-- Арена: два слота игроков -->
+      <div class="player-arena">
+
+        <!-- Слот 1 — ВЫ (хост или гость) -->
+        <div id="slot-you" class="player-slot you">
+          <div class="player-avatar">&#128100;</div>
+          <div class="flex flex-col items-center gap-1">
+            <span class="player-name-label">ИГРОК 1</span>
+            <span class="player-you-badge">ВЫ</span>
+          </div>
+          <div id="you-status" class="pvp-tag small" style="color:rgba(255,255,255,0.35);border-color:rgba(255,255,255,0.1);">ОЖИДАЮ</div>
+        </div>
+
+        <!-- VS -->
+        <div class="vs-divider">
+          <span class="vs-text">VS</span>
+          <span id="countdown-num" class="vs-countdown hidden"></span>
+        </div>
+
+        <!-- Слот 2 — соперник -->
+        <div id="slot-opp" class="player-slot waiting">
+          <div class="player-avatar" style="font-size:1.8rem;">?</div>
+          <div class="flex flex-col items-center gap-1">
+            <span class="player-name-label">ИГРОК 2</span>
+            <span class="player-you-badge" style="color:rgba(255,255,255,0.25);">СОПЕРНИК</span>
+          </div>
+          <div id="opp-status" class="player-wait-text">ОЖИДАНИЕ...</div>
+        </div>
+
+      </div>
+
+      <!-- Кнопка готов / начать -->
+      <button id="ready-btn" class="btn-ready">ГОТОВ</button>
+
+      <!-- Модификаторы (только для хоста) -->
+      <div id="modifiers-panel" class="modifier-panel hidden">
+        <div class="section-label mb-3">МОДИФИКАТОРЫ МАТЧА</div>
+        <div id="modifier-list" class="flex flex-col"></div>
+      </div>
+
+      <!-- Выйти из лобби -->
+      <button id="leave-btn" class="btn-leave">&#8592; ВЫЙТИ ИЗ ЛОББИ</button>
+
+    </div>
+  </div>
+
+  <!-- Оверлей "Матч начинается" -->
+  <div id="match-overlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center hidden">
+    <p class="match-text">МАТЧ<br>НАЧИНАЕТСЯ!</p>
+    <p class="match-sub">Удачи в бою</p>
+  </div>
+
+  <script>
+    /* ── URL params ────────────────────────────── */
+    const params    = new URLSearchParams(window.location.search);
+    const lobbyName = params.get('name') || 'ЛОББИ';
+    const lobbyTag  = params.get('tag')  || '';
+    const isPriv    = params.get('priv') === '1';
+    const role      = params.get('role') || 'guest';
+
+    /* ── Код лобби ─────────────────────────────── */
+    function makeCode(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = (h * 16777619) >>> 0; }
+      return (h % 9000 + 1000).toString();
+    }
+    const lobbyCode = makeCode(lobbyName + lobbyTag);
+
+    /* ── Заполняем шапку ───────────────────────── */
+    document.title = lobbyName + ' — Лобби';
+    document.getElementById('lobby-title').textContent = lobbyName.toUpperCase();
+
+    const tagBadge = document.getElementById('lobby-tag-badge');
+    if (lobbyTag) tagBadge.textContent = lobbyTag;
+    else tagBadge.style.display = 'none';
+
+    const privBadge = document.getElementById('lobby-priv-badge');
+    privBadge.textContent  = isPriv ? '🔒 ПРИВАТ' : '🌐 ПАБЛИК';
+    privBadge.className    = isPriv ? 'lobby-privacy priv' : 'lobby-privacy pub';
+
+    document.getElementById('lobby-role-badge').textContent = role === 'host' ? 'ХОСТ' : 'ГОСТЬ';
+
+    if (isPriv) {
+      document.getElementById('code-row').classList.remove('hidden');
+      document.getElementById('lobby-code').textContent = lobbyCode;
+    }
+
+    /* ── Слоты: если гость — хост уже подключён ── */
+    if (role === 'guest') {
+      document.querySelector('#slot-you .player-name-label').textContent = 'ИГРОК 2';
+      document.querySelector('#slot-opp .player-name-label').textContent = 'ИГРОК 1';
+      const oppBadge = document.querySelector('#slot-opp .player-you-badge');
+      oppBadge.textContent = 'ХОСТ'; oppBadge.style.color = '';
+      const slotOpp = document.getElementById('slot-opp');
+      slotOpp.classList.replace('waiting', 'you');
+      const av = slotOpp.querySelector('.player-avatar');
+      av.textContent = '👤'; av.style.fontSize = '';
+      /* opp-status пока пустой — хост ещё не нажал готов */
+      const oppSt = document.getElementById('opp-status');
+      oppSt.className = 'pvp-tag small';
+      oppSt.style.cssText = 'color:rgba(255,255,255,0.35);border-color:rgba(255,255,255,0.1);';
+      oppSt.textContent = 'ОЖИДАЮ';
+    }
+
+    /* ── Копировать код ────────────────────────── */
+    document.getElementById('copy-btn').addEventListener('click', function() {
+      navigator.clipboard.writeText(lobbyCode).catch(() => {});
+      this.textContent = 'СКОПИРОВАНО!';
+      this.classList.add('copied');
+      setTimeout(() => { this.textContent = 'КОПИРОВАТЬ'; this.classList.remove('copied'); }, 2000);
+    });
+
+    /* ══════════════════════════════════════════════
+       МОДИФИКАТОРЫ (только хост)
+    ══════════════════════════════════════════════ */
+    const MODIFIERS = [
+      { id: 'none',    label: 'БЕЗ МОДИФИКАТОРОВ', exclusive: true },
+      { id: 'mod1',    label: 'ПЛЕЙСХОЛДЕР 1' },
+      { id: 'mod2',    label: 'ПЛЕЙСХОЛДЕР 2' },
+      { id: 'mod3',    label: 'ПЛЕЙСХОЛДЕР 3' },
+      { id: 'mod4',    label: 'ПЛЕЙСХОЛДЕР 4' },
+    ];
+    let checkedMods = new Set(['none']);
+
+    function renderModifiers() {
+      const list = document.getElementById('modifier-list');
+      list.innerHTML = '';
+      MODIFIERS.forEach(mod => {
+        const row = document.createElement('div');
+        row.className = 'modifier-row' +
+          (checkedMods.has(mod.id) ? ' active' : '') +
+          (mod.exclusive ? ' exclusive' : '');
+        row.dataset.id = mod.id;
+        row.innerHTML = `
+          <div class="modifier-check${checkedMods.has(mod.id) ? ' checked' : ''}"></div>
+          <span class="modifier-label">${mod.label}</span>`;
+        row.addEventListener('click', () => toggleMod(mod.id, !!mod.exclusive));
+        list.appendChild(row);
+      });
+    }
+
+    function toggleMod(id, exclusive) {
+      if (exclusive) {
+        /* «Без модификаторов» — сбрасывает все остальные */
+        if (checkedMods.has(id) && checkedMods.size === 1) return; // уже единственный
+        checkedMods.clear();
+        checkedMods.add(id);
+      } else {
+        if (checkedMods.has(id)) {
+          /* Снимаем галочку — но не если это последний выбранный */
+          if (checkedMods.size === 1) return;
+          checkedMods.delete(id);
+          /* Если больше ничего не выбрано — включаем «без модификаторов» */
+          if (checkedMods.size === 0) checkedMods.add('none');
+        } else {
+          /* Ставим галочку — снимаем «без модификаторов» */
+          checkedMods.delete('none');
+          checkedMods.add(id);
+        }
+      }
+      updateModifierUI();
+    }
+
+    function updateModifierUI() {
+      document.querySelectorAll('.modifier-row').forEach(row => {
+        const id      = row.dataset.id;
+        const checked = checkedMods.has(id);
+        row.classList.toggle('active', checked);
+        row.querySelector('.modifier-check').classList.toggle('checked', checked);
+      });
+    }
+
+    /* Хост — показываем панель и меняем текст кнопки */
+    const idleText = role === 'host' ? 'НАЧАТЬ' : 'ГОТОВ';
+    if (role === 'host') {
+      document.getElementById('ready-btn').textContent = idleText;
+      document.getElementById('modifiers-panel').classList.remove('hidden');
+      renderModifiers();
+    }
+
+    /* ══════════════════════════════════════════════
+       ЛОГИКА ГОТОВ / ОТМЕНИТЬ / ТАЙМЕР
+    ══════════════════════════════════════════════ */
+    const readyBtn    = document.getElementById('ready-btn');
+    const youStatus   = document.getElementById('you-status');
+    const oppStatus   = document.getElementById('opp-status');
+    const countdownEl = document.getElementById('countdown-num');
+
+    let youReady        = false;
+    let oppReady        = false;
+    let oppReadyTimeout = null;
+    let countdownTimer  = null;
+    let countdownVal    = 10;
+    let countdownActive = false;
+
+    readyBtn.addEventListener('click', () => {
+      if (countdownActive) return;
+      youReady ? setYouReady(false) : setYouReady(true);
+    });
+
+    function setYouReady(ready) {
+      youReady = ready;
+
+      if (ready) {
+        readyBtn.textContent = 'ОТМЕНИТЬ';
+        readyBtn.classList.add('is-ready');
+        markStatus(youStatus, true);
+
+        oppReadyTimeout = setTimeout(() => {
+          if (!youReady) return;
+          setOppReady(true);
+        }, 2000);
+
+      } else {
+        clearTimeout(oppReadyTimeout);
+        readyBtn.textContent = idleText;   // «НАЧАТЬ» для хоста, «ГОТОВ» для гостя
+        readyBtn.classList.remove('is-ready');
+        markStatus(youStatus, false);
+        if (oppReady) setOppReady(false);
+      }
+    }
+
+    function setOppReady(ready) {
+      oppReady = ready;
+
+      if (role === 'host' && ready) {
+        const slot = document.getElementById('slot-opp');
+        slot.classList.replace('waiting', 'you');
+        const av = slot.querySelector('.player-avatar');
+        av.textContent = '👤'; av.style.fontSize = '';
+        oppStatus.className   = 'pvp-tag small';
+        oppStatus.style.cssText = '';
+      }
+
+      markStatus(oppStatus, ready);
+
+      if (ready && youReady) startCountdown();
+      else if (!ready)        stopCountdown();
+    }
+
+    /* ── Статусы ───────────────────────────────── */
+    function markStatus(el, ready) {
+      el.className = 'pvp-tag small';
+      if (ready) {
+        el.style.cssText = 'color:rgba(140,210,140,0.9);border-color:rgba(140,210,140,0.3);';
+        el.textContent   = 'ГОТОВ';
+      } else {
+        el.style.cssText = 'color:rgba(255,255,255,0.35);border-color:rgba(255,255,255,0.1);';
+        el.textContent   = 'ОЖИДАЮ';
+      }
+    }
+
+    /* ── Отсчёт ────────────────────────────────── */
+    function startCountdown() {
+      countdownActive   = true;
+      countdownVal      = 10;
+      readyBtn.disabled = true;
+      countdownEl.textContent = countdownVal;
+      countdownEl.classList.remove('hidden', 'urgent');
+
+      countdownTimer = setInterval(() => {
+        countdownVal--;
+        countdownEl.textContent = countdownVal;
+        if (countdownVal <= 3) countdownEl.classList.add('urgent');
+        if (countdownVal <= 0) { clearInterval(countdownTimer); showMatchStart(); }
+      }, 1000);
+    }
+
+    function stopCountdown() {
+      clearInterval(countdownTimer);
+      countdownActive   = false;
+      readyBtn.disabled = false;
+      countdownEl.classList.add('hidden');
+      countdownEl.classList.remove('urgent');
+    }
+
+    /* ── Матч ──────────────────────────────────── */
+    function showMatchStart() {
+      document.getElementById('match-overlay').classList.remove('hidden');
+      setTimeout(() => { window.location.href = 'match.html'; }, 1800);
+    }
+
+    /* ── Выйти ─────────────────────────────────── */
+    document.getElementById('leave-btn').addEventListener('click', () => {
+      clearTimeout(oppReadyTimeout);
+      clearInterval(countdownTimer);
+      window.location.href = 'pvp.html';
+    });
+  </script>
+</body>
+</html>

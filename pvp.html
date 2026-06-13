@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PvP — Лобби</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="min-h-screen text-white overflow-x-hidden relative">
+
+  <!-- Фоновые блобы -->
+  <div class="blob w-[500px] h-[500px]" style="background:rgba(60,60,90,0.18);top:-150px;left:-160px;"></div>
+  <div class="blob w-[440px] h-[440px]" style="background:rgba(50,50,80,0.14);bottom:-120px;right:-130px;"></div>
+
+  <!-- Навигация -->
+  <nav class="nav-bar">
+    <a href="index.html"      class="nav-btn">HOME</a>
+    <a href="randomizer.html" class="nav-btn">РАНДОМАЙЗЕР</a>
+    <a href="pvp.html"        class="nav-btn active">PVP</a>
+  </nav>
+
+  <!-- Основной контент -->
+  <div class="relative z-10 min-h-screen px-4 pt-24 pb-12">
+    <div class="w-full max-w-2xl mx-auto flex flex-col gap-5">
+
+      <!-- Заголовок -->
+      <div class="flex items-center justify-between gap-3">
+        <div class="section-label" style="text-align:left;">Список лобби</div>
+        <button id="create-btn" class="btn-create">+ СОЗДАТЬ</button>
+      </div>
+
+      <!-- Строка поиска + фильтр -->
+      <div class="flex gap-2">
+        <input id="search-input" class="pvp-search flex-1" type="text" placeholder="ПОИСК ПО НАЗВАНИЮ..." />
+        <button id="filter-btn" class="btn-filter">ФИЛЬТР</button>
+      </div>
+
+      <!-- Панель фильтра по тегам -->
+      <div id="filter-panel" class="filter-panel hidden">
+        <div class="section-label mb-3">Фильтр по тегам</div>
+        <div class="flex flex-wrap gap-2" id="filter-tag-list"></div>
+        <button id="filter-reset" class="btn-close mt-4" style="font-size:0.45rem;">СБРОСИТЬ ФИЛЬТРЫ</button>
+      </div>
+
+      <!-- Список лобби -->
+      <div id="lobby-list" class="flex flex-col gap-3"></div>
+      <div id="lobby-empty" class="history-empty" style="display:none;">Нет доступных лобби</div>
+
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       Модалка: Создать лобби
+  ═══════════════════════════════════════ -->
+  <div id="create-overlay" class="fixed inset-0 z-50 flex items-center justify-center px-4 hidden" style="background:rgba(0,0,0,0.78);backdrop-filter:blur(8px);">
+    <div id="create-box" class="w-full max-w-md p-8 flex flex-col gap-5" style="background:rgba(12,12,18,0.97);border:2px solid rgba(255,255,255,0.12);border-radius:16px;box-shadow:0 30px 100px rgba(0,0,0,0.9);max-height:90vh;overflow-y:auto;">
+
+      <div>
+        <p class="modal-title">СОЗДАТЬ ЛОББИ</p>
+        <p class="modal-sub">Настройте параметры комнаты</p>
+      </div>
+
+      <!-- Название -->
+      <div class="flex flex-col gap-2">
+        <label class="pvp-label">Название лобби</label>
+        <input id="lobby-name" class="pvp-input" type="text" placeholder="Введите название..." maxlength="30" />
+      </div>
+
+      <!-- Теги -->
+      <div class="flex flex-col gap-2">
+        <label class="pvp-label">Тип лобби</label>
+        <div class="flex flex-wrap gap-2" id="create-tag-list"></div>
+      </div>
+
+      <!-- Переключатель паблик / приват -->
+      <div class="flex items-center justify-between">
+        <span class="pvp-label">Доступность</span>
+        <div class="pvp-switch-row">
+          <span id="lbl-pub" class="pvp-switch-label active">ПАБЛИК</span>
+          <button id="privacy-switch" class="pvp-switch" aria-pressed="false">
+            <span class="pvp-switch-thumb"></span>
+          </button>
+          <span id="lbl-priv" class="pvp-switch-label">ПРИВАТ</span>
+        </div>
+      </div>
+
+      <!-- Пароль (скрыт по умолчанию) -->
+      <div id="password-row" class="flex flex-col gap-2 hidden">
+        <label class="pvp-label">Пароль для входа</label>
+        <input id="lobby-password" class="pvp-input" type="password" placeholder="Введите пароль..." maxlength="20" />
+      </div>
+
+      <!-- Кнопки -->
+      <div class="flex gap-3">
+        <button id="create-cancel" class="btn-close flex-1">ОТМЕНА</button>
+        <button id="create-confirm" class="btn-spin flex-1" style="padding:12px 0;font-size:0.55rem;animation:none;">СОЗДАТЬ</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       Модалка: Войти в приватное лобби
+  ═══════════════════════════════════════ -->
+  <div id="join-overlay" class="fixed inset-0 z-50 flex items-center justify-center px-4 hidden" style="background:rgba(0,0,0,0.78);backdrop-filter:blur(8px);">
+    <div id="join-box" class="w-full max-w-sm p-8 flex flex-col gap-5" style="background:rgba(12,12,18,0.97);border:2px solid rgba(255,255,255,0.12);border-radius:16px;box-shadow:0 30px 100px rgba(0,0,0,0.9);">
+
+      <div>
+        <p class="modal-title">ПРИВАТНОЕ ЛОББИ</p>
+        <p class="modal-sub">Введите пароль для входа</p>
+      </div>
+
+      <input id="join-password" class="pvp-input" type="password" placeholder="Пароль..." maxlength="20" />
+      <p id="join-error" class="pvp-error hidden">Неверный пароль</p>
+
+      <div class="flex gap-3">
+        <button id="join-cancel" class="btn-close flex-1">ОТМЕНА</button>
+        <button id="join-confirm" class="btn-spin flex-1" style="padding:12px 0;font-size:0.55rem;animation:none;">ВОЙТИ</button>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    /* ──────────────────────────────────────────
+       Теги — сюда добавите финальный список
+    ────────────────────────────────────────── */
+    const TAGS = ['1v1', 'ТУРНИР', 'РЕЙТИНГ', 'КАЗУАЛ', 'НОВИЧКИ', 'ПРО'];
+
+    let lobbies = [];
+    let nextId  = 1;
+
+    /* ──────────────────────────────────────────
+       Состояние
+    ────────────────────────────────────────── */
+    let activeFilters = new Set();
+    let searchQ       = '';
+    let joinTarget    = null;
+    let isPrivate     = false;
+    let selectedTag   = null;
+
+    /* ──────────────────────────────────────────
+       Элементы
+    ────────────────────────────────────────── */
+    const $ = id => document.getElementById(id);
+    const lobbyListEl    = $('lobby-list');
+    const lobbyEmptyEl   = $('lobby-empty');
+    const searchInput    = $('search-input');
+    const filterBtn      = $('filter-btn');
+    const filterPanel    = $('filter-panel');
+    const filterTagList  = $('filter-tag-list');
+    const filterReset    = $('filter-reset');
+    const createBtn      = $('create-btn');
+    const createOverlay  = $('create-overlay');
+    const createBox      = $('create-box');
+    const createCancel   = $('create-cancel');
+    const createConfirm  = $('create-confirm');
+    const lobbyNameIn    = $('lobby-name');
+    const createTagList  = $('create-tag-list');
+    const privacySwitch  = $('privacy-switch');
+    const passwordRow    = $('password-row');
+    const lobbyPassIn    = $('lobby-password');
+    const lblPub         = $('lbl-pub');
+    const lblPriv        = $('lbl-priv');
+    const joinOverlay    = $('join-overlay');
+    const joinBox        = $('join-box');
+    const joinPassIn     = $('join-password');
+    const joinError      = $('join-error');
+    const joinCancel     = $('join-cancel');
+    const joinConfirm    = $('join-confirm');
+
+    /* ──────────────────────────────────────────
+       Утилиты
+    ────────────────────────────────────────── */
+    function esc(s) {
+      return String(s)
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    function shake(el) {
+      el.classList.remove('pvp-input-error');
+      void el.offsetWidth;
+      el.classList.add('pvp-input-error');
+      el.addEventListener('animationend', () => el.classList.remove('pvp-input-error'), { once: true });
+    }
+
+    /* ──────────────────────────────────────────
+       Рендер тегов для фильтра
+    ────────────────────────────────────────── */
+    TAGS.forEach(tag => {
+      const btn = document.createElement('button');
+      btn.className = 'pvp-tag';
+      btn.textContent = tag;
+      btn.addEventListener('click', () => {
+        if (activeFilters.has(tag)) { activeFilters.delete(tag); btn.classList.remove('active'); }
+        else                        { activeFilters.add(tag);    btn.classList.add('active');    }
+        renderLobbies();
+      });
+      filterTagList.appendChild(btn);
+    });
+
+    /* ──────────────────────────────────────────
+       Рендер тегов для создания лобби
+    ────────────────────────────────────────── */
+    TAGS.forEach(tag => {
+      const btn = document.createElement('button');
+      btn.className = 'pvp-tag';
+      btn.textContent = tag;
+      btn.addEventListener('click', () => {
+        createTagList.querySelectorAll('.pvp-tag').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedTag = tag;
+      });
+      createTagList.appendChild(btn);
+    });
+
+    /* ──────────────────────────────────────────
+       Переключатель приватности
+    ────────────────────────────────────────── */
+    privacySwitch.addEventListener('click', () => {
+      isPrivate = !isPrivate;
+      privacySwitch.setAttribute('aria-pressed', isPrivate);
+      privacySwitch.classList.toggle('on', isPrivate);
+      passwordRow.classList.toggle('hidden', !isPrivate);
+      lblPub.classList.toggle('active', !isPrivate);
+      lblPriv.classList.toggle('active', isPrivate);
+    });
+
+    /* ──────────────────────────────────────────
+       Поиск
+    ────────────────────────────────────────── */
+    searchInput.addEventListener('input', () => {
+      searchQ = searchInput.value.toLowerCase();
+      renderLobbies();
+    });
+
+    /* ──────────────────────────────────────────
+       Фильтр
+    ────────────────────────────────────────── */
+    filterBtn.addEventListener('click', () => {
+      filterPanel.classList.toggle('hidden');
+      filterBtn.classList.toggle('active');
+    });
+    filterReset.addEventListener('click', () => {
+      activeFilters.clear();
+      filterTagList.querySelectorAll('.pvp-tag').forEach(b => b.classList.remove('active'));
+      renderLobbies();
+    });
+
+    /* ──────────────────────────────────────────
+       Рендер списка лобби
+    ────────────────────────────────────────── */
+    function renderLobbies() {
+      const visible = lobbies.filter(l => {
+        if (searchQ && !l.name.toLowerCase().includes(searchQ)) return false;
+        if (activeFilters.size && !activeFilters.has(l.tag))    return false;
+        return true;
+      });
+
+      lobbyListEl.innerHTML = '';
+
+      if (visible.length === 0) {
+        lobbyEmptyEl.style.display = 'block';
+        return;
+      }
+      lobbyEmptyEl.style.display = 'none';
+
+      visible.forEach(l => {
+        const isFull = l.players >= 2;
+        const card   = document.createElement('div');
+        card.className = 'lobby-card';
+        card.innerHTML = `
+          <div class="lobby-card-left">
+            <span class="lobby-name">${esc(l.name)}</span>
+            <div class="lobby-meta">
+              <span class="pvp-tag active small">${esc(l.tag)}</span>
+              <span class="lobby-privacy ${l.isPrivate ? 'priv' : 'pub'}">
+                ${l.isPrivate ? '&#128274; ПРИВАТ' : '&#127760; ПАБЛИК'}
+              </span>
+            </div>
+          </div>
+          <div class="lobby-card-right">
+            <span class="lobby-players">${l.players}/2</span>
+            <button
+              class="btn-join${isFull ? ' disabled' : ''}"
+              data-id="${l.id}"
+              ${isFull ? 'disabled' : ''}
+            >${isFull ? 'ПОЛНОЕ' : 'ВОЙТИ'}</button>
+          </div>`;
+        lobbyListEl.appendChild(card);
+      });
+
+      lobbyListEl.querySelectorAll('.btn-join:not(.disabled)').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const lobby = lobbies.find(l => l.id === parseInt(btn.dataset.id));
+          if (!lobby) return;
+          if (lobby.isPrivate) { joinTarget = lobby; openJoinModal(); }
+          else                 { joinLobby(lobby); }
+        });
+      });
+    }
+
+    /* ──────────────────────────────────────────
+       Войти в лобби → переход на страницу лобби
+    ────────────────────────────────────────── */
+    function joinLobby(lobby) {
+      const p = new URLSearchParams({ name: lobby.name, tag: lobby.tag, priv: lobby.isPrivate ? '1' : '0', role: 'guest' });
+      window.location.href = 'lobby.html?' + p.toString();
+    }
+
+    /* ──────────────────────────────────────────
+       Модалка: войти в приватное лобби
+    ────────────────────────────────────────── */
+    function openJoinModal() {
+      joinPassIn.value = '';
+      joinError.classList.add('hidden');
+      joinOverlay.classList.remove('hidden');
+      setTimeout(() => joinBox.classList.add('modal-animate'), 10);
+      joinPassIn.focus();
+    }
+
+    joinCancel.addEventListener('click', () => {
+      joinOverlay.classList.add('hidden');
+      joinBox.classList.remove('modal-animate');
+      joinTarget = null;
+    });
+    joinConfirm.addEventListener('click', () => {
+      if (!joinTarget) return;
+      if (joinPassIn.value === joinTarget.password) {
+        joinOverlay.classList.add('hidden');
+        joinBox.classList.remove('modal-animate');
+        joinLobby(joinTarget);
+        joinTarget = null;
+      } else {
+        joinError.classList.remove('hidden');
+        shake(joinPassIn);
+      }
+    });
+    joinPassIn.addEventListener('keydown', e => { if (e.key === 'Enter') joinConfirm.click(); });
+    joinOverlay.addEventListener('click',  e => { if (e.target === joinOverlay) joinCancel.click(); });
+
+    /* ──────────────────────────────────────────
+       Модалка: создать лобби
+    ────────────────────────────────────────── */
+    createBtn.addEventListener('click', openCreateModal);
+
+    function openCreateModal() {
+      lobbyNameIn.value  = '';
+      lobbyPassIn.value  = '';
+      isPrivate          = false;
+      selectedTag        = null;
+      privacySwitch.classList.remove('on');
+      privacySwitch.setAttribute('aria-pressed', false);
+      passwordRow.classList.add('hidden');
+      lblPub.classList.add('active');
+      lblPriv.classList.remove('active');
+      createTagList.querySelectorAll('.pvp-tag').forEach(b => b.classList.remove('active'));
+      createOverlay.classList.remove('hidden');
+      setTimeout(() => createBox.classList.add('modal-animate'), 10);
+      lobbyNameIn.focus();
+    }
+
+    createCancel.addEventListener('click', () => {
+      createOverlay.classList.add('hidden');
+      createBox.classList.remove('modal-animate');
+    });
+    createOverlay.addEventListener('click', e => { if (e.target === createOverlay) createCancel.click(); });
+
+    createConfirm.addEventListener('click', () => {
+      const name = lobbyNameIn.value.trim();
+      if (!name) { shake(lobbyNameIn); return; }
+      if (!selectedTag) {
+        createTagList.classList.add('pvp-input-error');
+        setTimeout(() => createTagList.classList.remove('pvp-input-error'), 400);
+        return;
+      }
+      if (isPrivate && !lobbyPassIn.value.trim()) { shake(lobbyPassIn); return; }
+
+      createOverlay.classList.add('hidden');
+      createBox.classList.remove('modal-animate');
+      const p = new URLSearchParams({ name, tag: selectedTag, priv: isPrivate ? '1' : '0', role: 'host' });
+      window.location.href = 'lobby.html?' + p.toString();
+    });
+
+    /* ──────────────────────────────────────────
+       Инициализация
+    ────────────────────────────────────────── */
+    renderLobbies();
+  </script>
+</body>
+</html>

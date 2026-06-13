@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Матч — PVP</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    /* ════════════════════════════════════════════
+       INTRO
+    ════════════════════════════════════════════ */
+    #intro-screen {
+      position: fixed; inset: 0; z-index: 1000;
+      background: rgba(5,5,10,0.97); backdrop-filter: blur(14px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.4,0,0.2,1);
+    }
+    #intro-screen.exit { opacity: 0; transform: scale(0.88); pointer-events: none; }
+    .intro-players-row {
+      display: flex; align-items: center;
+      width: 100%; max-width: 720px; padding: 0 40px;
+    }
+    .intro-player {
+      flex: 1; display: flex; flex-direction: column; align-items: center; gap: 14px;
+      transition: transform 0.65s cubic-bezier(0.34,1.18,0.64,1);
+    }
+    .intro-player.lift { transform: translateY(-52px); }
+    .intro-avatar {
+      width: 88px; height: 88px; border-radius: 14px;
+      background: rgba(255,255,255,0.05); border: 3px solid rgba(255,255,255,0.14);
+      display: flex; align-items: center; justify-content: center; font-size: 2.4rem;
+    }
+    .intro-player-me .intro-avatar { border-color: rgba(255,255,255,0.28); background: rgba(255,255,255,0.07); }
+    .intro-uname { font-family:'Press Start 2P',monospace; font-size:.55rem; color:rgba(255,255,255,.75); letter-spacing:.07em; }
+    .intro-badge { font-family:'Press Start 2P',monospace; font-size:.35rem; color:rgba(255,255,255,.28); letter-spacing:.18em; text-transform:uppercase; }
+    .intro-vs-center { min-width:110px; display:flex; align-items:center; justify-content:center; }
+    @keyframes vsGlow {
+      0%,100% { text-shadow:0 0 18px rgba(255,255,255,.7),0 0 55px rgba(200,200,255,.4); }
+      50%      { text-shadow:0 0 28px rgba(255,255,255,1),0 0 80px rgba(210,210,255,.75),0 0 170px rgba(180,180,255,.45); }
+    }
+    .intro-vs-text { font-family:'Press Start 2P',monospace; font-size:2.6rem; color:#fff; letter-spacing:.2em; animation:vsGlow 1.8s ease-in-out infinite; }
+    #intro-reel-section {
+      margin-top:36px; display:none; flex-direction:column; align-items:center; gap:10px;
+      opacity:0; transition:opacity .55s ease; pointer-events:none;
+    }
+    #intro-reel-section.shown { opacity:1; pointer-events:all; }
+    .intro-reel-label { font-family:'Press Start 2P',monospace; font-size:.35rem; color:rgba(255,255,255,.22); letter-spacing:.22em; text-transform:uppercase; }
+    #intro-reel-frame {
+      background:#050508; border:3px solid #2a2a38;
+      box-shadow:inset 0 0 50px rgba(0,0,0,.95),0 8px 40px rgba(0,0,0,.7);
+      overflow:hidden; position:relative; height:110px; width:min(580px,88vw); border-radius:8px;
+    }
+    #intro-reel-frame::before,#intro-reel-frame::after {
+      content:''; position:absolute; left:0; right:0; height:28px; z-index:9; pointer-events:none;
+    }
+    #intro-reel-frame::before { top:0; background:linear-gradient(to bottom,#050508,transparent); }
+    #intro-reel-frame::after  { bottom:0; background:linear-gradient(to top,#050508,transparent); }
+
+    /* ════════════════════════════════════════════
+       MATCH SCREEN SHELL
+    ════════════════════════════════════════════ */
+    #match-screen { display:none; min-height:100vh; flex-direction:column; }
+    #match-screen.on { display:flex; }
+
+    .match-hdr {
+      position:fixed; top:0; left:0; right:0; z-index:200;
+      display:grid; grid-template-columns:1fr auto 1fr;
+      align-items:center; gap:10px; padding:10px 16px;
+      background:rgba(5,5,8,.97); border-bottom:2px solid rgba(255,255,255,.07);
+      backdrop-filter:blur(14px);
+    }
+    .match-hdr-left  { justify-self:start; display:flex; align-items:center; gap:8px; }
+    .match-hdr-right { justify-self:end; display:flex; align-items:center; gap:8px; }
+
+    @keyframes timerBlink { 0%,100%{opacity:1} 50%{opacity:.4} }
+    .timer-block { display:flex; flex-direction:column; align-items:center; gap:2px; }
+    .timer-phase-lbl {
+      font-family:'Press Start 2P',monospace; font-size:.28rem;
+      color:rgba(255,255,255,.3); letter-spacing:.14em; text-transform:uppercase;
+    }
+    .match-timer {
+      font-family:'Press Start 2P',monospace; font-size:.95rem;
+      color:rgba(255,255,255,.9); letter-spacing:.07em; text-align:center;
+    }
+    .match-timer.urgent { color:rgba(235,110,110,.95); animation:timerBlink .9s ease-in-out infinite; }
+
+    .btn-surr {
+      font-family:'Press Start 2P',monospace; font-size:.38rem; letter-spacing:.07em;
+      padding:8px 12px; border-radius:8px; cursor:pointer; outline:none;
+      background:rgba(200,55,55,.07); border:2px solid rgba(200,55,55,.22); color:rgba(225,100,100,.8);
+      transition:background .15s,color .15s,border-color .15s;
+    }
+    .btn-surr:hover { background:rgba(200,55,55,.18); color:rgba(250,130,130,1); border-color:rgba(220,80,80,.45); }
+    .btn-pause-hdr {
+      font-family:'Press Start 2P',monospace; font-size:.38rem; letter-spacing:.07em;
+      padding:8px 12px; border-radius:8px; cursor:pointer; outline:none;
+      background:rgba(255,255,255,.05); border:2px solid rgba(255,255,255,.1); color:rgba(255,255,255,.55);
+      transition:background .15s,color .15s;
+    }
+    .btn-pause-hdr:hover { background:rgba(255,255,255,.11); color:#fff; }
+    .btn-skip-final {
+      display:none;
+      font-family:'Press Start 2P',monospace; font-size:.3rem; letter-spacing:.05em;
+      padding:6px 10px; border-radius:6px; cursor:pointer; outline:none;
+      background:rgba(255,200,0,.07); border:1px solid rgba(255,200,0,.22); color:rgba(255,210,60,.7);
+      transition:background .15s,color .15s;
+    }
+    .btn-skip-final:hover { background:rgba(255,200,0,.15); color:rgba(255,220,80,1); }
+
+    /* Body — contains layout slots */
+    .match-body {
+      display:flex; flex:1; align-items:stretch;
+      padding-top:56px; min-height:100vh;
+    }
+    .layout-full { display:flex; flex:1; width:100%; align-items:stretch; }
+    .layout-full.hidden { display:none !important; }
+
+    /* ════════════════════════════════════════════
+       SHARED: SIDES & VS DIVIDER
+    ════════════════════════════════════════════ */
+    .match-side {
+      flex:1; min-width:0;
+      display:flex; flex-direction:column; align-items:center; gap:20px;
+      padding:24px 14px 32px;
+    }
+    .match-side-left { border-right:1px solid rgba(255,255,255,.04); }
+    .match-vs-col {
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      padding:20px 0; min-width:60px;
+      border-left:2px solid #1e1e28; border-right:2px solid #1e1e28;
+    }
+    .match-vs-col-txt { font-family:'Press Start 2P',monospace; font-size:.75rem; color:rgba(255,255,255,.07); letter-spacing:.14em; }
+    .m-player-info { display:flex; flex-direction:column; align-items:center; gap:6px; }
+    .m-avatar {
+      width:52px; height:52px; border-radius:10px;
+      background:rgba(255,255,255,.05); border:2px solid rgba(255,255,255,.14);
+      display:flex; align-items:center; justify-content:center; font-size:1.6rem;
+    }
+    .m-name  { font-family:'Press Start 2P',monospace; font-size:.42rem; color:rgba(255,255,255,.7); letter-spacing:.07em; }
+    .m-label { font-family:'Press Start 2P',monospace; font-size:.28rem; color:rgba(255,255,255,.26); letter-spacing:.16em; text-transform:uppercase; }
+    .m-ready { font-family:'Press Start 2P',monospace; font-size:.28rem; color:rgba(90,210,110,.9); letter-spacing:.1em; padding:3px 8px; border-radius:4px; background:rgba(90,210,110,.08); border:1px solid rgba(90,210,110,.22); display:none; }
+    .m-ready.on { display:block; }
+
+    /* ════════════════════════════════════════════
+       PHASE 1 — SQUARES & HEXES
+    ════════════════════════════════════════════ */
+    .sq-row { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; }
+    @keyframes sqGreenIn {
+      0%  { box-shadow:0 0 6px rgba(70,210,90,.1); }
+      40% { box-shadow:0 0 26px rgba(70,210,90,.6); }
+      100%{ box-shadow:0 0 14px rgba(70,210,90,.28); border-color:rgba(70,210,90,.52); }
+    }
+    .sq-panel {
+      width:64px; height:64px; border-radius:10px; background:#050508;
+      border:2px solid rgba(210,55,55,.38);
+      box-shadow:0 0 10px rgba(210,55,55,.18),inset 0 0 12px rgba(0,0,0,.6);
+      display:flex; align-items:center; justify-content:center;
+      padding:5px; overflow:hidden;
+      transition:border-color .45s,box-shadow .45s;
+    }
+    .sq-panel.green { border-color:rgba(70,210,90,.52); box-shadow:0 0 14px rgba(70,210,90,.28),inset 0 0 12px rgba(0,0,0,.6); animation:sqGreenIn .6s ease-out forwards; }
+    .sq-text { font-family:'Press Start 2P',monospace; font-size:.27rem; color:rgba(255,255,255,.55); text-align:center; line-height:1.55; overflow:hidden; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; }
+    .sq-panel.enemy-q .sq-text { font-size:.6rem; color:rgba(255,255,255,.22); }
+
+    .hex-row { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; }
+    .hex-wrap { position:relative; width:74px; height:84px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .hex-bg   { position:absolute; inset:0; clip-path:polygon(25% 0%,75% 0%,100% 50%,75% 100%,25% 100%,0% 50%); background:#252534; transition:background .45s ease; }
+    .hex-bg.red   { background:rgba(200,45,45,.55); }
+    .hex-bg.green { background:rgba(45,190,70,.55); }
+    .hex-btn {
+      position:absolute; inset:0;
+      clip-path:polygon(25% 0%,75% 0%,100% 50%,75% 100%,25% 100%,0% 50%);
+      transform:scale(.91); transform-origin:center;
+      background:#06060b; border:none; outline:none; cursor:pointer;
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      gap:3px; padding:12px 6px; transition:background .2s;
+    }
+    .hex-btn:not(.locked):hover { background:rgba(255,255,255,.07); }
+    .hex-btn.locked { cursor:default; background:rgba(255,255,255,.045); }
+    .hex-btn-ico  { font-family:'Press Start 2P',monospace; font-size:.9rem; color:rgba(255,255,255,.28); pointer-events:none; line-height:1; }
+    .hex-btn.locked .hex-btn-ico { color:rgba(255,255,255,.6); font-size:1rem; }
+    .hex-btn-num  { font-family:'Press Start 2P',monospace; font-size:.26rem; color:rgba(255,255,255,.2); pointer-events:none; }
+    .hex-btn-name { font-family:'Press Start 2P',monospace; font-size:.2rem; color:rgba(255,255,255,.5); pointer-events:none; text-align:center; line-height:1.45; max-width:52px; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+
+    /* ════════════════════════════════════════════
+       PHASE 2 — SIDES
+    ════════════════════════════════════════════ */
+    .p2-side {
+      flex:1; min-width:0; overflow-y:auto; overflow-x:hidden;
+      max-height:calc(100vh - 56px);
+      display:flex; flex-direction:column; align-items:flex-start;
+      padding:20px 12px 32px; gap:8px;
+      scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.08) transparent;
+    }
+    .p2-side::-webkit-scrollbar { width:4px; }
+    .p2-side::-webkit-scrollbar-thumb { background:rgba(255,255,255,.08); border-radius:2px; }
+    .p2-side-left { border-right:1px solid rgba(255,255,255,.04); }
+
+    .p2-player-header { display:flex; flex-direction:column; align-items:center; gap:6px; width:100%; padding-bottom:12px; border-bottom:1px solid rgba(255,255,255,.05); }
+
+    /* Slot row: hex + stats panel */
+    .p2-slot-row { display:flex; align-items:flex-start; gap:8px; width:100%; }
+
+    /* Stats panel */
+    .stats-panel {
+      flex:1; min-width:0;
+      background:#050508; border:2px solid #2a2a38; border-radius:10px;
+      padding:10px 12px; display:flex; flex-direction:column; gap:7px;
+      transition:opacity .3s;
+    }
+    .stats-panel.locked { opacity:.65; pointer-events:none; }
+
+    .sp-name {
+      font-family:'Press Start 2P',monospace; font-size:.36rem;
+      color:rgba(255,255,255,.75); letter-spacing:.05em; text-transform:capitalize;
+      border-bottom:1px solid rgba(255,255,255,.06); padding-bottom:6px;
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    }
+    .sp-row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+    .sp-label { font-family:'Press Start 2P',monospace; font-size:.28rem; color:rgba(255,255,255,.28); letter-spacing:.1em; text-transform:uppercase; white-space:nowrap; }
+
+    .sp-lvl {
+      font-family:'Press Start 2P',monospace; font-size:.32rem;
+      background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.1); border-radius:5px;
+      color:rgba(255,255,255,.6); padding:3px 5px; width:36px; text-align:center; outline:none;
+    }
+    .sp-select {
+      font-family:'Press Start 2P',monospace; font-size:.28rem;
+      background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.1); border-radius:5px;
+      color:rgba(255,255,255,.7); padding:3px 5px; outline:none; cursor:pointer; flex:1; min-width:0;
+      transition:border-color .12s;
+    }
+    .sp-select:focus { border-color:rgba(255,255,255,.22); }
+
+    .sp-stats-block { display:flex; flex-direction:column; gap:3px; }
+    .sp-stat-cols { display:flex; gap:4px; }
+    .sp-stat-col  { display:flex; flex-direction:column; align-items:center; gap:2px; }
+    .sp-stat-lbl  { font-family:'Press Start 2P',monospace; font-size:.2rem; color:rgba(255,255,255,.2); }
+    .sp-stat-inp {
+      font-family:'Press Start 2P',monospace; font-size:.28rem;
+      background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.1); border-radius:4px;
+      color:rgba(255,255,255,.75); padding:3px 2px; width:32px; text-align:center; outline:none;
+      transition:border-color .12s;
+    }
+    .sp-stat-inp:focus { border-color:rgba(255,255,255,.25); }
+    .sp-stat-inp::-webkit-inner-spin-button,
+    .sp-stat-inp::-webkit-outer-spin-button { -webkit-appearance:none; }
+
+    .sp-moves-grid { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
+
+    .sp-footer { display:flex; align-items:flex-end; gap:8px; margin-top:2px; }
+    .sp-footer-left { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+
+    .sp-ready-btn {
+      font-family:'Press Start 2P',monospace; font-size:.3rem; letter-spacing:.05em;
+      padding:6px 10px; border-radius:7px; cursor:pointer; outline:none; flex-shrink:0;
+      background:rgba(70,190,90,.08); border:1px solid rgba(70,190,90,.28); color:rgba(100,220,110,.85);
+      transition:background .15s,color .15s;
+    }
+    .sp-ready-btn:hover { background:rgba(70,190,90,.18); color:rgba(130,240,130,1); }
+    .sp-ready-btn.done  { background:rgba(70,190,90,.1); color:rgba(80,200,90,.6); cursor:default; }
+
+    /* Phase 2 enemy side: vertical hexes only */
+    .p2-enemy-list { display:flex; flex-direction:column; gap:8px; padding-top:4px; width:100%; align-items:center; }
+    .p2-enemy-hex-row { display:flex; align-items:center; gap:8px; }
+    .p2-enemy-num { font-family:'Press Start 2P',monospace; font-size:.26rem; color:rgba(255,255,255,.18); min-width:16px; text-align:right; }
+
+    /* ════════════════════════════════════════════
+       RESULTS LAYOUT
+    ════════════════════════════════════════════ */
+    .res-side {
+      flex:1; min-width:0; overflow-y:auto; overflow-x:hidden;
+      max-height:calc(100vh - 56px);
+      display:flex; flex-direction:column; align-items:flex-start;
+      padding:20px 12px 40px; gap:10px;
+      scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.08) transparent;
+    }
+    .res-side::-webkit-scrollbar { width:4px; }
+    .res-side::-webkit-scrollbar-thumb { background:rgba(255,255,255,.08); border-radius:2px; }
+    .res-side-left { border-right:1px solid rgba(255,255,255,.04); }
+
+    .res-section-lbl {
+      font-family:'Press Start 2P',monospace; font-size:.3rem;
+      color:rgba(255,255,255,.2); letter-spacing:.2em; text-transform:uppercase;
+      text-align:center; width:100%;
+    }
+    /* Read-only panel in results */
+    .stats-panel.readonly { opacity:.9; pointer-events:none; }
+    .stats-panel.enemy-reveal { border-color:rgba(255,255,255,.12); }
+
+    /* ════════════════════════════════════════════
+       ITEM SELECT MODAL
+    ════════════════════════════════════════════ */
+    #item-modal {
+      position:fixed; inset:0; z-index:500;
+      background:rgba(0,0,0,.76); backdrop-filter:blur(10px);
+      display:flex; align-items:center; justify-content:center; padding:20px;
+      opacity:0; pointer-events:none; transition:opacity .22s ease;
+    }
+    #item-modal.open { opacity:1; pointer-events:all; }
+    .item-modal-box {
+      width:100%; max-width:460px;
+      background:rgba(7,7,12,.98);
+      border:2px solid rgba(255,255,255,.1); border-top-color:rgba(255,255,255,.2);
+      border-radius:16px;
+      box-shadow:0 32px 110px rgba(0,0,0,.95);
+      overflow:hidden;
+      transform:scale(.88) translateY(12px);
+      transition:transform .26s cubic-bezier(0.34,1.28,0.64,1);
+    }
+    #item-modal.open .item-modal-box { transform:scale(1) translateY(0); }
+    .item-modal-head  { padding:18px 20px 14px; border-bottom:1px solid rgba(255,255,255,.07); }
+    .item-modal-title { font-family:'Press Start 2P',monospace; font-size:.52rem; color:rgba(255,255,255,.85); letter-spacing:.08em; text-align:center; }
+    .item-modal-sub   { font-family:'Press Start 2P',monospace; font-size:.3rem; color:rgba(255,255,255,.23); text-align:center; margin-top:5px; letter-spacing:.06em; }
+    .item-search-inp  {
+      width:100%; margin-top:12px;
+      font-family:'Press Start 2P',monospace; font-size:.4rem; letter-spacing:.04em;
+      background:rgba(255,255,255,.04); border:2px solid rgba(255,255,255,.1); border-radius:8px;
+      color:rgba(255,255,255,.85); padding:11px 13px; outline:none; transition:border-color .15s;
+    }
+    .item-search-inp::placeholder { color:rgba(255,255,255,.17); }
+    .item-search-inp:focus { border-color:rgba(255,255,255,.24); }
+    .item-list-wrap {
+      max-height:300px; overflow-y:auto;
+      scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.09) transparent;
+    }
+    .item-list-wrap::-webkit-scrollbar { width:4px; }
+    .item-list-wrap::-webkit-scrollbar-thumb { background:rgba(255,255,255,.09); border-radius:2px; }
+    .item-row { display:flex; align-items:center; gap:12px; padding:9px 20px; cursor:pointer; border-bottom:1px solid rgba(255,255,255,.04); transition:background .1s; }
+    .item-row:last-child { border-bottom:none; }
+    .item-row:hover { background:rgba(255,255,255,.05); }
+    .item-ico-ph { width:22px; height:22px; flex-shrink:0; border-radius:4px; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08); }
+    .item-row-name { font-family:'Press Start 2P',monospace; font-size:.37rem; color:rgba(255,255,255,.7); letter-spacing:.04em; line-height:1.65; }
+    .item-list-empty { font-family:'Press Start 2P',monospace; font-size:.36rem; color:rgba(255,255,255,.17); text-align:center; padding:24px 0; }
+    .item-modal-foot { padding:12px 20px 16px; border-top:1px solid rgba(255,255,255,.06); }
+
+    /* ════════════════════════════════════════════
+       PAUSE OVERLAY
+    ════════════════════════════════════════════ */
+    #pause-overlay {
+      position:fixed; inset:0; z-index:600;
+      background:rgba(0,0,0,.88); backdrop-filter:blur(18px);
+      display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px;
+      opacity:0; pointer-events:none; transition:opacity .28s ease;
+    }
+    #pause-overlay.on { opacity:1; pointer-events:all; }
+    .pause-heading { font-family:'Press Start 2P',monospace; font-size:2rem; letter-spacing:.3em; color:#fff; text-shadow:0 0 28px rgba(255,255,255,.45); }
+    @keyframes pauseNumBlink { 0%,100%{opacity:1} 50%{opacity:.42} }
+    .pause-num { font-family:'Press Start 2P',monospace; font-size:1.3rem; color:rgba(255,255,255,.55); letter-spacing:.08em; }
+    .pause-num.warn { color:rgba(235,110,110,.9); animation:pauseNumBlink .8s ease-in-out infinite; }
+    .pause-hint { font-family:'Press Start 2P',monospace; font-size:.34rem; color:rgba(255,255,255,.2); letter-spacing:.1em; text-align:center; line-height:2; }
+    .btn-resume { font-family:'Press Start 2P',monospace; font-size:.55rem; letter-spacing:.1em; padding:13px 30px; border-radius:10px; cursor:pointer; outline:none; background:rgba(255,255,255,.08); border:2px solid rgba(255,255,255,.2); color:rgba(255,255,255,.8); transition:background .15s,color .15s; }
+    .btn-resume:hover { background:rgba(255,255,255,.16); color:#fff; }
+
+    /* ════════════════════════════════════════════
+       SURRENDER MODAL
+    ════════════════════════════════════════════ */
+    #surr-modal {
+      position:fixed; inset:0; z-index:700;
+      background:rgba(0,0,0,.78); backdrop-filter:blur(10px);
+      display:flex; align-items:center; justify-content:center; padding:20px;
+      opacity:0; pointer-events:none; transition:opacity .22s ease;
+    }
+    #surr-modal.open { opacity:1; pointer-events:all; }
+    .surr-box { width:100%; max-width:380px; background:rgba(7,7,12,.98); border:2px solid rgba(255,255,255,.1); border-radius:16px; padding:30px 26px; display:flex; flex-direction:column; align-items:center; gap:16px; box-shadow:0 32px 110px rgba(0,0,0,.9); transform:scale(.88); transition:transform .26s cubic-bezier(0.34,1.28,0.64,1); }
+    #surr-modal.open .surr-box { transform:scale(1); }
+    .surr-title { font-family:'Press Start 2P',monospace; font-size:.7rem; color:rgba(255,255,255,.88); letter-spacing:.08em; text-align:center; line-height:1.9; }
+    .surr-sub   { font-family:'Press Start 2P',monospace; font-size:.33rem; color:rgba(255,255,255,.26); text-align:center; letter-spacing:.06em; line-height:2; }
+    .surr-btns  { display:flex; flex-direction:column; gap:9px; width:100%; }
+    .btn-end-confirm { font-family:'Press Start 2P',monospace; font-size:.44rem; letter-spacing:.07em; width:100%; padding:13px 0; border-radius:10px; cursor:pointer; outline:none; background:rgba(200,55,55,.1); border:2px solid rgba(200,55,55,.28); color:rgba(230,105,105,.9); transition:background .15s,color .15s; }
+    .btn-end-confirm:hover { background:rgba(200,55,55,.2); color:rgba(250,130,130,1); }
+    .btn-end-cancel { font-family:'Press Start 2P',monospace; font-size:.4rem; letter-spacing:.07em; width:100%; padding:11px 0; border-radius:10px; cursor:pointer; outline:none; background:rgba(255,255,255,.03); border:2px solid rgba(255,255,255,.08); color:rgba(255,255,255,.3); transition:background .15s,color .15s; }
+    .btn-end-cancel:hover { background:rgba(255,255,255,.08); color:rgba(255,255,255,.7); }
+
+    /* ════════════════════════════════════════════
+       RESULT OVERLAY (win/lose)
+    ════════════════════════════════════════════ */
+    #result-overlay {
+      position:fixed; inset:0; z-index:800;
+      background:rgba(0,0,0,.92); backdrop-filter:blur(18px);
+      display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px;
+      opacity:0; pointer-events:none; transition:opacity .4s ease;
+    }
+    #result-overlay.on { opacity:1; pointer-events:all; }
+    @keyframes resultIn { 0%{opacity:0;transform:scale(.72)} 65%{opacity:1;transform:scale(1.06)} 100%{opacity:1;transform:scale(1)} }
+    .result-heading { font-family:'Press Start 2P',monospace; font-size:1.5rem; letter-spacing:.14em; text-align:center; line-height:1.8; animation:resultIn .55s cubic-bezier(0.34,1.38,0.64,1) forwards; }
+    .result-heading.win  { color:rgba(90,220,110,.95); text-shadow:0 0 32px rgba(90,220,110,.5); }
+    .result-heading.lose { color:rgba(220,75,75,.95);  text-shadow:0 0 32px rgba(220,75,75,.5); }
+    .result-sub { font-family:'Press Start 2P',monospace; font-size:.38rem; color:rgba(255,255,255,.26); letter-spacing:.1em; }
+  </style>
+</head>
+<body class="min-h-screen text-white overflow-x-hidden relative">
+
+  <div class="blob w-[500px] h-[500px]" style="background:rgba(60,60,90,0.18);top:-150px;left:-160px;"></div>
+  <div class="blob w-[440px] h-[440px]" style="background:rgba(50,50,80,0.14);bottom:-120px;right:-130px;"></div>
+
+  <!-- ═══ INTRO ═══ -->
+  <div id="intro-screen">
+    <div class="intro-players-row">
+      <div class="intro-player intro-player-me" id="intro-me">
+        <div class="intro-avatar">🧑</div>
+        <div class="intro-uname">Player_777</div>
+        <div class="intro-badge">ВЫ</div>
+      </div>
+      <div class="intro-vs-center"><div class="intro-vs-text">VS</div></div>
+      <div class="intro-player" id="intro-enemy">
+        <div class="intro-avatar">👾</div>
+        <div class="intro-uname">Opponent_X</div>
+        <div class="intro-badge">СОПЕРНИК</div>
+      </div>
+    </div>
+    <div id="intro-reel-section">
+      <div class="intro-reel-label">ЖЕРЕБЬЁВКА БИОМОВ</div>
+      <div id="intro-reel-frame">
+        <div id="reels-row" class="flex h-full"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ MATCH SCREEN ═══ -->
+  <div id="match-screen">
+
+    <!-- HEADER -->
+    <header class="match-hdr">
+      <div class="match-hdr-left">
+        <button class="btn-surr" id="btn-surr">СДАТЬСЯ</button>
+      </div>
+      <div class="timer-block">
+        <div class="timer-phase-lbl" id="timer-phase-lbl">МАТЧ</div>
+        <div class="match-timer" id="match-timer">01:00:00</div>
+      </div>
+      <div class="match-hdr-right">
+        <button class="btn-skip-final" id="btn-skip-final">ТЕСТ: ФИНАЛ</button>
+        <button class="btn-pause-hdr" id="btn-pause">СТОП</button>
+      </div>
+    </header>
+
+    <div class="match-body">
+
+      <!-- ══ LAYOUT PHASE 1 ══ -->
+      <div id="layout-p1" class="layout-full">
+        <!-- Вы -->
+        <div class="match-side match-side-left">
+          <div class="m-player-info">
+            <div class="m-avatar">🧑</div>
+            <div class="m-name">Player_777</div>
+            <div class="m-label">Вы</div>
+            <div class="m-ready" id="p1-me-ready">ГОТОВ</div>
+          </div>
+          <div class="sq-row"  id="me-squares"></div>
+          <div class="hex-row" id="me-hexes"></div>
+        </div>
+        <div class="match-vs-col"><div class="match-vs-col-txt">VS</div></div>
+        <!-- Соперник -->
+        <div class="match-side">
+          <div class="m-player-info">
+            <div class="m-avatar">👾</div>
+            <div class="m-name">Opponent_X</div>
+            <div class="m-label">Соперник</div>
+            <div class="m-ready" id="p1-enemy-ready">ГОТОВ</div>
+          </div>
+          <div class="sq-row" id="enemy-squares"></div>
+        </div>
+      </div>
+
+      <!-- ══ LAYOUT PHASE 2 ══ -->
+      <div id="layout-p2" class="layout-full hidden">
+        <!-- Вы (hex + stats panels) -->
+        <div class="p2-side p2-side-left" id="p2-left">
+          <div class="p2-player-header m-player-info" style="align-self:center">
+            <div class="m-avatar">🧑</div>
+            <div class="m-name">Player_777</div>
+            <div class="m-label">Вы</div>
+            <div class="m-ready" id="p2-me-ready">ГОТОВ</div>
+          </div>
+          <div id="p2-slot-rows"></div>
+        </div>
+        <div class="match-vs-col"><div class="match-vs-col-txt">VS</div></div>
+        <!-- Соперник (vertical hexes only) -->
+        <div class="p2-side" id="p2-right">
+          <div class="p2-player-header m-player-info" style="align-self:center">
+            <div class="m-avatar">👾</div>
+            <div class="m-name">Opponent_X</div>
+            <div class="m-label">Соперник</div>
+            <div class="m-ready" id="p2-enemy-ready">ГОТОВ</div>
+          </div>
+          <div class="p2-enemy-list" id="p2-enemy-hexes"></div>
+        </div>
+      </div>
+
+      <!-- ══ LAYOUT RESULTS ══ -->
+      <div id="layout-results" class="layout-full hidden">
+        <!-- Вы -->
+        <div class="res-side res-side-left" id="res-left">
+          <div class="m-player-info" style="align-self:center; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,.05); width:100%">
+            <div class="m-avatar">🧑</div>
+            <div class="m-name">Player_777</div>
+            <div class="m-label">Вы</div>
+          </div>
+          <div class="res-section-lbl">ЖЕРЕБЬЁВКА</div>
+          <div class="sq-row" id="res-my-squares" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;width:100%"></div>
+          <div class="res-section-lbl" style="margin-top:8px">ВЫБРАННЫЕ ПОКЕМОНЫ</div>
+          <div id="res-my-slots" style="display:flex;flex-direction:column;gap:8px;width:100%"></div>
+        </div>
+        <div class="match-vs-col"><div class="match-vs-col-txt">VS</div></div>
+        <!-- Соперник (revealed) -->
+        <div class="res-side" id="res-right">
+          <div class="m-player-info" style="align-self:center; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,.05); width:100%">
+            <div class="m-avatar">👾</div>
+            <div class="m-name">Opponent_X</div>
+            <div class="m-label">Соперник</div>
+          </div>
+          <div class="res-section-lbl">ДАННЫЕ СОПЕРНИКА</div>
+          <div id="res-enemy-slots" style="display:flex;flex-direction:column;gap:8px;width:100%"></div>
+          <button class="btn-surr" id="btn-back-lobby" style="margin-top:16px;align-self:center;color:rgba(180,180,255,.8);border-color:rgba(150,150,255,.25);background:rgba(100,100,200,.06)">В ЛОББИ</button>
+        </div>
+      </div>
+
+    </div><!-- /match-body -->
+  </div><!-- /match-screen -->
+
+  <!-- ═══ ITEM SELECT MODAL ═══ -->
+  <div id="item-modal">
+    <div class="item-modal-box">
+      <div class="item-modal-head">
+        <div class="item-modal-title">ВЫБОР БИОМА</div>
+        <div class="item-modal-sub">Слот <span id="modal-slot-idx">1</span> из 6</div>
+        <input class="item-search-inp" id="item-search" type="text" placeholder="Поиск биома..." autocomplete="off" />
+      </div>
+      <div class="item-list-wrap" id="item-list"></div>
+      <div class="item-modal-foot">
+        <button class="btn-close" id="item-modal-close">ОТМЕНА</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ PAUSE ═══ -->
+  <div id="pause-overlay">
+    <div class="pause-heading">ПАУЗА</div>
+    <div class="pause-num" id="pause-num">30</div>
+    <div class="pause-hint">Матч продолжится автоматически через <span id="pause-sec-txt">30</span> сек</div>
+    <button class="btn-resume" id="btn-resume" style="display:none">ПРОДОЛЖИТЬ</button>
+  </div>
+
+  <!-- ═══ SURRENDER ═══ -->
+  <div id="surr-modal">
+    <div class="surr-box">
+      <div class="surr-title">СДАТЬСЯ?</div>
+      <div class="surr-sub">Это действие завершит матч.<br/>Вы получите поражение.</div>
+      <div class="surr-btns">
+        <button class="btn-end-confirm" id="btn-surr-confirm">ЗАКОНЧИТЬ МАТЧ</button>
+        <button class="btn-end-cancel"  id="btn-surr-cancel">ОСТАТЬСЯ В БОЮ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ WIN / LOSE ═══ -->
+  <div id="result-overlay">
+    <div class="result-heading" id="result-heading">ВЫ ПРОИГРАЛИ</div>
+    <div class="result-sub"    id="result-sub">Матч завершён</div>
+    <button class="btn-close" style="margin-top:20px" id="btn-result-back">В ЛОББИ</button>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════
+       СКРИПТЫ
+  ════════════════════════════════════════════════════════ -->
+  <script src="js/config.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/reels.js"></script>
+  <script>
+  /* ─────────────────────────────────────────────
+     КОНСТАНТЫ ДЛЯ ФАЗЫ 2
+  ───────────────────────────────────────────── */
+  const SLOTS = 6;
+  const STAT_LABELS = ['HP','Atk','Def','SpA','SpD','Spe'];
+
+  const NATURES = [
+    'Timid','Bold','Modest','Adamant','Jolly','Calm','Careful','Naive',
+    'Hardy','Impish','Sassy','Rash','Mild','Quiet','Lonely','Brave',
+    'Relaxed','Lax','Hasty','Gentle','Quirky','Docile','Bashful','Serious','Naughty'
+  ];
+  const ABILITIES = [
+    'Swift Swim','Drought','Drizzle','Sand Stream','Snow Warning',
+    'Levitate','Wonder Guard','Intimidate','Guts','Speed Boost',
+    'Magic Guard','Regenerator','Multiscale','Unaware','Protean',
+    'Adaptability','Technician','Tinted Lens','Sheer Force','Iron Barbs'
+  ];
+  const MOVES = [
+    'Earthquake','Ice Beam','Thunderbolt','Flamethrower','Surf',
+    'Stone Edge','Close Combat','Hyper Voice','Shadow Ball','Energy Ball',
+    'Psychic','Blizzard','Thunder','Fire Blast','Hydro Pump',
+    'Dragon Claw','Outrage','Play Rough','Iron Head','Brave Bird',
+    'Volt Switch','U-turn','Scald','Power Whip','Giga Drain',
+    'Calm Mind','Nasty Plot','Swords Dance','Stealth Rock','Rapid Spin',
+    'Draco Meteor','Flash Cannon','Air Slash','Focus Blast','Dark Pulse'
+  ];
+  const HELD_ITEMS = [
+    '— нет предмета —','Choice Band','Choice Specs','Choice Scarf',
+    'Life Orb','Leftovers','Assault Vest','Rocky Helmet','Focus Sash',
+    'Eviolite','Air Balloon','Black Sludge','Flame Orb','Expert Belt',
+    'Heavy-Duty Boots','Power Herb','White Herb','Shed Shell'
+  ];
+
+  /* ─────────────────────────────────────────────
+     STATE
+  ───────────────────────────────────────────── */
+  const S = {
+    phase:        1,
+    reelResults:  [],
+    myChoices:    Array(SLOTS).fill(null),
+    enemyFilled:  Array(SLOTS).fill(false),
+    enemyBiomes:  Array(SLOTS).fill(null),   // tracked for reveal
+
+    matchSecs:    3600,
+    matchTick:    null,
+
+    paused:       false,
+    iAmPauser:    false,
+    pauseSecs:    30,
+    pauseTick:    null,
+
+    enemyTO:      null,
+    enemyCount:   0,
+    ended:        false,
+
+    openHexIdx:   null,
+
+    /* Phase 2 */
+    p2MyLocked:     Array(SLOTS).fill(false),
+    p2EnemyLocked:  Array(SLOTS).fill(false),
+    p2EnemyCount:   0,
+    p2EnemyTO:      null,
+    enemyStats:     null,   // generated on entering p2
+
+    /* Final */
+    finalSecs:    600,
+    finalTick:    null,
+  };
+
+  /* ─────────────────────────────────────────────
+     INTRO
+  ───────────────────────────────────────────── */
+  function startIntro() { setTimeout(phase2Intro, 1500); }
+
+  function phase2Intro() {
+    document.getElementById('intro-me').classList.add('lift');
+    const sec = document.getElementById('intro-reel-section');
+    sec.style.display = 'flex';
+    sec.style.flexDirection = 'column';
+    sec.style.alignItems = 'center';
+    sec.style.gap = '10px';
+    requestAnimationFrame(() => requestAnimationFrame(() => sec.classList.add('shown')));
+
+    Reels.build(SLOTS);
+    const picks = Array.from({length:SLOTS}, () => Utils.randInt(0, ITEMS.length - 1));
+    picks.forEach((pick, i) => {
+      const stopDelay = 1900 + i * 360;
+      Reels.spin(i, pick, stopDelay, i === SLOTS - 1 ? () => {
+        S.reelResults = picks.map(p => ITEMS[p]);
+        setTimeout(exitIntro, 1100);
+      } : null);
+    });
+  }
+
+  function exitIntro() {
+    const intro = document.getElementById('intro-screen');
+    intro.classList.add('exit');
+    setTimeout(() => { intro.style.display = 'none'; startMatch(); }, 820);
+  }
+
+  /* ─────────────────────────────────────────────
+     PHASE 1 — MATCH START
+  ───────────────────────────────────────────── */
+  function startMatch() {
+    document.getElementById('match-screen').classList.add('on');
+    buildP1Squares();
+    buildP1EnemySquares();
+    buildP1Hexes();
+    tickMatch();
+    scheduleEnemyMove();
+  }
+
+  function buildP1Squares() {
+    const row = document.getElementById('me-squares');
+    row.innerHTML = '';
+    S.reelResults.forEach((biome, i) => {
+      const el = document.createElement('div');
+      el.className = 'sq-panel'; el.id = `me-sq-${i}`;
+      el.innerHTML = `<span class="sq-text">${biome}</span>`;
+      row.appendChild(el);
+    });
+  }
+
+  function buildP1EnemySquares() {
+    const row = document.getElementById('enemy-squares');
+    row.innerHTML = '';
+    for (let i = 0; i < SLOTS; i++) {
+      const el = document.createElement('div');
+      el.className = 'sq-panel enemy-q'; el.id = `en-sq-${i}`;
+      el.innerHTML = `<span class="sq-text">?</span>`;
+      row.appendChild(el);
+    }
+  }
+
+  function buildP1Hexes() {
+    const row = document.getElementById('me-hexes');
+    row.innerHTML = '';
+    for (let i = 0; i < SLOTS; i++) {
+      const wrap = document.createElement('div');
+      wrap.className = 'hex-wrap';
+      wrap.innerHTML = `
+        <div class="hex-bg" id="hex1-bg-${i}"></div>
+        <button class="hex-btn" id="hex-${i}" data-idx="${i}">
+          <span class="hex-btn-ico">+</span>
+          <span class="hex-btn-num">${i+1}</span>
+        </button>`;
+      row.appendChild(wrap);
+      wrap.querySelector('.hex-btn').addEventListener('click', () => openItemModal(i));
+    }
+  }
+
+  function lockHex1(idx, biome) {
+    const btn = document.getElementById(`hex-${idx}`);
+    if (!btn) return;
+    btn.classList.add('locked');
+    btn.innerHTML = `<span class="hex-btn-ico">?</span><span class="hex-btn-name">${biome}</span>`;
+    document.getElementById(`hex1-bg-${idx}`)?.classList.add('green');
+    document.getElementById(`me-sq-${idx}`)?.classList.add('green');
+  }
+
+  /* ─────────────────────────────────────────────
+     ITEM MODAL
+  ───────────────────────────────────────────── */
+  const $itemModal  = document.getElementById('item-modal');
+  const $itemSearch = document.getElementById('item-search');
+  const $itemList   = document.getElementById('item-list');
+
+  function openItemModal(idx) {
+    if (S.myChoices[idx] !== null || S.ended || S.phase !== 1) return;
+    S.openHexIdx = idx;
+    document.getElementById('modal-slot-idx').textContent = idx + 1;
+    $itemSearch.value = '';
+    renderItemList('');
+    $itemModal.classList.add('open');
+    setTimeout(() => $itemSearch.focus(), 80);
+  }
+  function closeItemModal() { $itemModal.classList.remove('open'); S.openHexIdx = null; }
+  function renderItemList(q) {
+    const f = q.trim().toLowerCase();
+    const list = f ? ITEMS.filter(it => it.toLowerCase().includes(f)) : ITEMS;
+    if (!list.length) { $itemList.innerHTML = `<div class="item-list-empty">НИЧЕГО НЕ НАЙДЕНО</div>`; return; }
+    $itemList.innerHTML = list.map(it =>
+      `<div class="item-row" data-item="${it}"><div class="item-ico-ph"></div><div class="item-row-name">${it}</div></div>`
+    ).join('');
+    $itemList.querySelectorAll('.item-row').forEach(r => r.addEventListener('click', () => pickItem(r.dataset.item)));
+  }
+  function pickItem(biome) {
+    const idx = S.openHexIdx;
+    if (idx === null) return;
+    S.myChoices[idx] = biome;
+    closeItemModal();
+    lockHex1(idx, biome);
+    checkP1Ready();
+  }
+  $itemSearch.addEventListener('input', () => renderItemList($itemSearch.value));
+  document.getElementById('item-modal-close').addEventListener('click', closeItemModal);
+  $itemModal.addEventListener('click', e => { if (e.target === $itemModal) closeItemModal(); });
+
+  /* ─────────────────────────────────────────────
+     PHASE 1 — ENEMY SIMULATION
+  ───────────────────────────────────────────── */
+  function scheduleEnemyMove() {
+    if (S.enemyCount >= SLOTS) return;
+    S.enemyTO = setTimeout(() => {
+      if (S.ended) return;
+      if (!S.paused) doEnemyMove();
+      scheduleEnemyMove();
+    }, Utils.randInt(5000, 8000));
+  }
+
+  function doEnemyMove() {
+    const open = S.enemyFilled.map((v,i) => v ? null : i).filter(i => i !== null);
+    if (!open.length) return;
+    const pick = open[Utils.randInt(0, open.length - 1)];
+    S.enemyFilled[pick] = true;
+    S.enemyBiomes[pick] = ITEMS[Utils.randInt(0, ITEMS.length - 1)];
+    S.enemyCount++;
+    document.getElementById(`en-sq-${pick}`)?.classList.add('green');
+    if (S.enemyCount >= SLOTS) {
+      document.getElementById('p1-enemy-ready').classList.add('on');
+      checkP1BothReady();
+    }
+  }
+
+  function checkP1Ready() {
+    if (S.myChoices.every(c => c !== null)) {
+      document.getElementById('p1-me-ready').classList.add('on');
+      checkP1BothReady();
+    }
+  }
+
+  function checkP1BothReady() {
+    if (S.myChoices.every(c => c !== null) && S.enemyCount >= SLOTS) {
+      setTimeout(startPhase2, 800);
+    }
+  }
+
+  /* ─────────────────────────────────────────────
+     TIMER
+  ───────────────────────────────────────────── */
+  function tickMatch() {
+    updateTimerDisplay();
+    S.matchTick = setInterval(() => {
+      if (S.paused || S.ended) return;
+      S.matchSecs--;
+      updateTimerDisplay();
+      if (S.matchSecs <= 0) { clearInterval(S.matchTick); endMatch('time'); }
+    }, 1000);
+  }
+
+  function updateTimerDisplay() {
+    const h = Math.floor(S.matchSecs/3600), m = Math.floor((S.matchSecs%3600)/60), sc = S.matchSecs%60;
+    const el = document.getElementById('match-timer');
+    el.textContent = `${pad(h)}:${pad(m)}:${pad(sc)}`;
+    el.classList.toggle('urgent', S.matchSecs <= 300);
+  }
+  function pad(n) { return String(n).padStart(2,'0'); }
+
+  function setTimerPhase(label, secs) {
+    clearInterval(S.matchTick);
+    S.matchSecs = secs;
+    document.getElementById('timer-phase-lbl').textContent = label;
+    tickMatch();
+  }
+
+  /* ─────────────────────────────────────────────
+     PAUSE
+  ───────────────────────────────────────────── */
+  document.getElementById('btn-pause').addEventListener('click', () => {
+    if (S.paused || S.ended) return;
+    S.paused = true; S.iAmPauser = true; S.pauseSecs = 30;
+    document.getElementById('btn-resume').style.display = 'block';
+    refreshPauseNum();
+    document.getElementById('pause-overlay').classList.add('on');
+    S.pauseTick = setInterval(() => { S.pauseSecs--; refreshPauseNum(); if (S.pauseSecs <= 0) closePause(); }, 1000);
+  });
+  function refreshPauseNum() {
+    const el = document.getElementById('pause-num');
+    el.textContent = S.pauseSecs;
+    el.classList.toggle('warn', S.pauseSecs <= 10);
+    document.getElementById('pause-sec-txt').textContent = S.pauseSecs;
+  }
+  function closePause() {
+    clearInterval(S.pauseTick); S.paused = false; S.iAmPauser = false;
+    document.getElementById('pause-overlay').classList.remove('on');
+  }
+  document.getElementById('btn-resume').addEventListener('click', closePause);
+
+  /* ─────────────────────────────────────────────
+     SURRENDER
+  ───────────────────────────────────────────── */
+  document.getElementById('btn-surr').addEventListener('click', () => { if (!S.ended) document.getElementById('surr-modal').classList.add('open'); });
+  document.getElementById('btn-surr-cancel').addEventListener('click', () => document.getElementById('surr-modal').classList.remove('open'));
+  document.getElementById('btn-surr-confirm').addEventListener('click', () => { document.getElementById('surr-modal').classList.remove('open'); endMatch('surrender'); });
+
+  /* ─────────────────────────────────────────────
+     END MATCH
+  ───────────────────────────────────────────── */
+  function endMatch(reason) {
+    if (S.ended) return; S.ended = true;
+    clearInterval(S.matchTick); clearInterval(S.finalTick);
+    clearTimeout(S.enemyTO); clearTimeout(S.p2EnemyTO);
+    if (S.paused) closePause();
+    const heading = document.getElementById('result-heading');
+    const sub     = document.getElementById('result-sub');
+    if (reason === 'surrender') { heading.textContent='ВЫ ПРОИГРАЛИ'; heading.className='result-heading lose'; sub.textContent='Вы сдались'; }
+    else if (reason === 'time') { heading.textContent='ВРЕМЯ ВЫШЛО';  heading.className='result-heading lose'; sub.textContent='Матч завершён по таймеру'; }
+    document.getElementById('result-overlay').classList.add('on');
+  }
+  document.getElementById('btn-result-back').addEventListener('click', () => window.location.href = 'pvp.html');
+
+  /* ═══════════════════════════════════════════
+     PHASE 2
+  ═══════════════════════════════════════════ */
+  function startPhase2() {
+    if (S.phase !== 1) return;
+    S.phase = 2;
+
+    /* Стоп таймера фазы 1, запуск 30 мин */
+    setTimerPhase('ПОСТРОЕНИЕ', 1800);
+
+    /* Генерируем данные соперника заранее (раскроем в финале) */
+    S.enemyStats = genEnemyStats();
+
+    /* Переключаем лейаут */
+    document.getElementById('layout-p1').classList.add('hidden');
+    document.getElementById('layout-p2').classList.remove('hidden');
+
+    buildP2Left();
+    buildP2Right();
+    scheduleP2EnemyMove();
+  }
+
+  /* ── Генерация данных соперника ── */
+  function genEnemyStats() {
+    return Array.from({length: SLOTS}, (_, i) => ({
+      biome:   S.enemyBiomes[i] || ITEMS[Utils.randInt(0, ITEMS.length - 1)],
+      lvl:     50,
+      ivs:     Array.from({length:6}, () => Utils.randInt(0, 31)),
+      evs:     Array.from({length:6}, () => Utils.randInt(0, 252)),
+      nature:  NATURES[Utils.randInt(0, NATURES.length - 1)],
+      ability: ABILITIES[Utils.randInt(0, ABILITIES.length - 1)],
+      moves:   Array.from({length:4}, () => MOVES[Utils.randInt(0, MOVES.length - 1)]),
+      item:    HELD_ITEMS[Utils.randInt(1, HELD_ITEMS.length - 1)],
+    }));
+  }
+
+  /* ── Левая сторона: hex + stats rows ── */
+  function buildP2Left() {
+    const cont = document.getElementById('p2-slot-rows');
+    cont.innerHTML = '';
+    cont.style.cssText = 'display:flex;flex-direction:column;gap:8px;width:100%';
+    for (let i = 0; i < SLOTS; i++) {
+      const row = document.createElement('div');
+      row.className = 'p2-slot-row';
+      row.innerHTML = `
+        <div class="hex-wrap" style="flex-shrink:0">
+          <div class="hex-bg red" id="p2-hex-bg-${i}"></div>
+          <div class="hex-btn locked" style="cursor:default">
+            <span class="hex-btn-ico">?</span>
+            <span class="hex-btn-name">${S.myChoices[i]||''}</span>
+          </div>
+        </div>
+        ${buildStatsPanelHTML(i, S.myChoices[i]||'', false)}`;
+      cont.appendChild(row);
+    }
+    /* Привязка кнопок ГОТОВ */
+    for (let i = 0; i < SLOTS; i++) {
+      document.getElementById(`sp-btn-${i}`)?.addEventListener('click', () => lockPanel(i));
+    }
+    /* Валидация: только цифры в IVs/EVs */
+    document.querySelectorAll('.sp-stat-inp').forEach(inp => {
+      inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g,''); });
+    });
+  }
+
+  /* ── HTML панели характеристик ── */
+  function buildStatsPanelHTML(i, name, readonly, data) {
+    const d = data || {};
+    const ivs = d.ivs  || Array(6).fill(31);
+    const evs = d.evs  || Array(6).fill(0);
+    const dis = readonly ? 'disabled' : '';
+    const natOpts = NATURES.map(n  => `<option value="${n}"  ${d.nature  === n  ? 'selected':''} >${n}</option>`).join('');
+    const ablOpts = ABILITIES.map(a => `<option value="${a}"  ${d.ability === a  ? 'selected':''} >${a}</option>`).join('');
+    const itemOpts= HELD_ITEMS.map(it=> `<option value="${it}" ${d.item   === it ? 'selected':''} >${it}</option>`).join('');
+    const moveOpts= (mi) => MOVES.map(m => `<option value="${m}" ${d.moves && d.moves[mi]===m ? 'selected':''} >${m}</option>`).join('');
+    const statCols = (arr) => STAT_LABELS.map((lbl,si) =>
+      `<div class="sp-stat-col">
+         <span class="sp-stat-lbl">${lbl}</span>
+         <input class="sp-stat-inp" type="text" inputmode="numeric" maxlength="3"
+                value="${arr[si]}" ${dis} />
+       </div>`).join('');
+    const cls = readonly ? 'stats-panel readonly' + (data ? ' enemy-reveal' : '') : 'stats-panel';
+    return `
+      <div class="${cls}" id="sp-${i}">
+        <div class="sp-name">${name}</div>
+        <div class="sp-row">
+          <span class="sp-label">LVL</span>
+          <input class="sp-lvl" type="text" value="${d.lvl||50}" disabled />
+          <span class="sp-label" style="margin-left:6px">CHARACTER</span>
+          <select class="sp-select" id="sp-nat-${i}" ${dis}><option value="">—</option>${natOpts}</select>
+        </div>
+        <div class="sp-row">
+          <span class="sp-label">ABILITY</span>
+          <select class="sp-select" ${dis}><option value="">—</option>${ablOpts}</select>
+        </div>
+        <div class="sp-stats-block">
+          <div class="sp-label" style="margin-bottom:2px">IVs</div>
+          <div class="sp-stat-cols">${statCols(ivs)}</div>
+        </div>
+        <div class="sp-stats-block">
+          <div class="sp-label" style="margin-bottom:2px">EVs</div>
+          <div class="sp-stat-cols">${statCols(evs)}</div>
+        </div>
+        <div class="sp-stats-block">
+          <div class="sp-label" style="margin-bottom:2px">MOVES</div>
+          <div class="sp-moves-grid">
+            ${[0,1,2,3].map(mi => `<select class="sp-select" ${dis}><option value="">— Move ${mi+1} —</option>${moveOpts(mi)}</select>`).join('')}
+          </div>
+        </div>
+        <div class="sp-footer">
+          <div class="sp-footer-left">
+            <span class="sp-label" style="margin-bottom:3px;display:block">ITEM</span>
+            <select class="sp-select" style="width:100%" ${dis}><option value="">—</option>${itemOpts}</select>
+          </div>
+          ${!readonly ? `<button class="sp-ready-btn" id="sp-btn-${i}">ГОТОВ</button>` : ''}
+        </div>
+      </div>`;
+  }
+
+  /* ── Заблокировать панель ── */
+  function lockPanel(idx) {
+    if (S.p2MyLocked[idx]) return;
+    S.p2MyLocked[idx] = true;
+    document.getElementById(`sp-${idx}`)?.classList.add('locked');
+    const btn = document.getElementById(`sp-btn-${idx}`);
+    if (btn) { btn.textContent = '✓ ГОТОВО'; btn.classList.add('done'); }
+    document.getElementById(`p2-hex-bg-${idx}`)?.classList.replace('red','green');
+    checkP2MyReady();
+  }
+
+  function checkP2MyReady() {
+    if (S.p2MyLocked.every(Boolean)) {
+      document.getElementById('p2-me-ready').classList.add('on');
+      checkP2BothReady();
+    }
+  }
+
+  /* ── Правая сторона: вертикальные гексы соперника ── */
+  function buildP2Right() {
+    const cont = document.getElementById('p2-enemy-hexes');
+    cont.innerHTML = '';
+    for (let i = 0; i < SLOTS; i++) {
+      const row = document.createElement('div');
+      row.className = 'p2-enemy-hex-row';
+      row.innerHTML = `
+        <span class="p2-enemy-num">${i+1}</span>
+        <div class="hex-wrap">
+          <div class="hex-bg red" id="p2-en-bg-${i}"></div>
+          <div class="hex-btn locked" style="cursor:default">
+            <span class="hex-btn-ico">?</span>
+          </div>
+        </div>`;
+      cont.appendChild(row);
+    }
+  }
+
+  /* ── Симуляция соперника в фазе 2 ── */
+  function scheduleP2EnemyMove() {
+    if (S.p2EnemyCount >= SLOTS) return;
+    S.p2EnemyTO = setTimeout(() => {
+      if (S.ended) return;
+      if (!S.paused) doP2EnemyMove();
+      scheduleP2EnemyMove();
+    }, Utils.randInt(8000, 14000));
+  }
+
+  function doP2EnemyMove() {
+    const open = S.p2EnemyLocked.map((v,i) => v ? null : i).filter(i => i !== null);
+    if (!open.length) return;
+    const pick = open[Utils.randInt(0, open.length - 1)];
+    S.p2EnemyLocked[pick] = true;
+    S.p2EnemyCount++;
+    document.getElementById(`p2-en-bg-${pick}`)?.classList.replace('red','green');
+    if (S.p2EnemyCount >= SLOTS) {
+      document.getElementById('p2-enemy-ready').classList.add('on');
+      checkP2BothReady();
+    }
+  }
+
+  function checkP2BothReady() {
+    if (S.p2MyLocked.every(Boolean) && S.p2EnemyCount >= SLOTS) {
+      startFinalPhase();
+    }
+  }
+
+  /* ═══════════════════════════════════════════
+     ФИНАЛЬНАЯ ФАЗА (10 мин)
+  ═══════════════════════════════════════════ */
+  function startFinalPhase() {
+    clearInterval(S.matchTick);
+    S.matchSecs = 600;
+    document.getElementById('timer-phase-lbl').textContent = 'ФИНАЛ';
+    document.getElementById('btn-skip-final').style.display = 'inline-block';
+    S.finalTick = setInterval(() => {
+      if (S.paused || S.ended) return;
+      S.matchSecs--;
+      updateTimerDisplay();
+      if (S.matchSecs <= 0) { clearInterval(S.finalTick); showResults(); }
+    }, 1000);
+    updateTimerDisplay();
+  }
+
+  document.getElementById('btn-skip-final').addEventListener('click', () => {
+    clearInterval(S.finalTick); showResults();
+  });
+
+  /* ═══════════════════════════════════════════
+     RESULTS
+  ═══════════════════════════════════════════ */
+
+  /* Снимаем данные игрока с живых DOM-элементов фазы 2 */
+  function collectMyStats() {
+    return Array.from({length: SLOTS}, (_, i) => {
+      const panel = document.getElementById(`sp-${i}`);
+      if (!panel) return { biome: S.myChoices[i]||'', lvl:50, ivs:Array(6).fill('31'), evs:Array(6).fill('0'), nature:'', ability:'', moves:[], item:'' };
+      const statInps = Array.from(panel.querySelectorAll('.sp-stat-inp'));
+      const selects  = Array.from(panel.querySelectorAll('.sp-select'));
+      return {
+        biome:   S.myChoices[i] || '',
+        lvl:     50,
+        ivs:     STAT_LABELS.map((_,si) => statInps[si]?.value    || '31'),
+        evs:     STAT_LABELS.map((_,si) => statInps[si+6]?.value  || '0'),
+        nature:  selects[0]?.value  || '',
+        ability: selects[1]?.value  || '',
+        moves:   [0,1,2,3].map(mi  => selects[2+mi]?.value || ''),
+        item:    selects[6]?.value  || '',
+      };
+    });
+  }
+
+  function showResults() {
+    if (S.ended) return;
+    clearInterval(S.matchTick);
+    clearInterval(S.finalTick);
+    S.ended = true;
+
+    /* Собираем данные ДО смены лейаута */
+    S.myStats = collectMyStats();
+
+    /* Шапка */
+    document.getElementById('match-timer').textContent = 'ИТОГИ';
+    document.getElementById('match-timer').classList.remove('urgent');
+    document.getElementById('timer-phase-lbl').textContent = '';
+    document.getElementById('btn-skip-final').style.display = 'none';
+    document.getElementById('btn-pause').style.display = 'none';
+    document.getElementById('btn-surr').style.display = 'none';
+
+    /* Переключаем лейаут */
+    document.getElementById('layout-p2').classList.add('hidden');
+    document.getElementById('layout-results').classList.remove('hidden');
+
+    buildResults();
+  }
+
+  function buildResults() {
+    /* ── Квадраты рандомайзера (мои) ── */
+    const mySquares = document.getElementById('res-my-squares');
+    mySquares.innerHTML = S.reelResults.map(b =>
+      `<div class="sq-panel green"><span class="sq-text">${b}</span></div>`
+    ).join('');
+
+    /* ── Мои слоты (read-only, уникальный префикс 'rm-') ── */
+    const mySlots = document.getElementById('res-my-slots');
+    mySlots.innerHTML = '';
+    for (let i = 0; i < SLOTS; i++) {
+      const row = document.createElement('div');
+      row.className = 'p2-slot-row';
+      const d = S.myStats[i];
+      row.innerHTML = `
+        <div class="hex-wrap" style="flex-shrink:0">
+          <div class="hex-bg green"></div>
+          <div class="hex-btn locked" style="cursor:default">
+            <span class="hex-btn-ico">?</span>
+            <span class="hex-btn-name">${d.biome}</span>
+          </div>
+        </div>
+        ${buildStatsPanelHTML('rm'+i, d.biome, true, d)}`;
+      mySlots.appendChild(row);
+    }
+
+    /* ── Слоты соперника (reveal, префикс 're-') ── */
+    const enSlots = document.getElementById('res-enemy-slots');
+    enSlots.innerHTML = '';
+    for (let i = 0; i < SLOTS; i++) {
+      const row = document.createElement('div');
+      row.className = 'p2-slot-row';
+      const es = S.enemyStats[i];
+      row.innerHTML = `
+        <div class="hex-wrap" style="flex-shrink:0">
+          <div class="hex-bg green"></div>
+          <div class="hex-btn locked" style="cursor:default">
+            <span class="hex-btn-ico">?</span>
+            <span class="hex-btn-name">${es.biome}</span>
+          </div>
+        </div>
+        ${buildStatsPanelHTML('re'+i, es.biome, true, es)}`;
+      enSlots.appendChild(row);
+    }
+  }
+
+  document.getElementById('btn-back-lobby').addEventListener('click', () => window.location.href = 'pvp.html');
+
+  /* ─────────────────────────────────────────────
+     СТАРТ
+  ───────────────────────────────────────────── */
+  document.addEventListener('DOMContentLoaded', startIntro);
+  </script>
+</body>
+</html>

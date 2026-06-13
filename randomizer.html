@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Рандомайзер</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="min-h-screen text-white overflow-x-hidden relative">
+
+  <!-- Фоновые блобы -->
+  <div class="blob w-[500px] h-[500px]" style="background:rgba(60,60,90,0.18);top:-150px;left:-160px;"></div>
+  <div class="blob w-[440px] h-[440px]" style="background:rgba(50,50,80,0.14);bottom:-120px;right:-130px;"></div>
+
+  <!-- Навигация -->
+  <nav class="nav-bar">
+    <a href="index.html"      class="nav-btn">HOME</a>
+    <a href="randomizer.html" class="nav-btn active">РАНДОМАЙЗЕР</a>
+    <a href="pvp.html"        class="nav-btn">PVP</a>
+  </nav>
+
+  <!-- Каркас приложения -->
+  <div class="relative z-10 min-h-screen flex items-center justify-center px-4 py-10 pt-24">
+    <div class="w-full max-w-2xl flex flex-col gap-5">
+
+      <!-- Витрина с рилами -->
+      <div class="reels-frame">
+        <div class="win-line"></div>
+        <div id="reels-row" class="flex h-full"></div>
+      </div>
+
+      <!-- Выбор количества барабанов -->
+      <div id="drum-btns" class="flex">
+        <button class="drum-btn" data-n="1">1</button>
+        <button class="drum-btn" data-n="2">2</button>
+        <button class="drum-btn active" data-n="3">3</button>
+        <button class="drum-btn" data-n="4">4</button>
+        <button class="drum-btn" data-n="5">5</button>
+        <button class="drum-btn" data-n="6">6</button>
+      </div>
+
+      <!-- Кнопка запуска -->
+      <button id="spin-btn" class="btn-spin">ДЕПНУТЬ</button>
+
+      <!-- История -->
+      <div>
+        <div class="section-label mb-2">История</div>
+        <div id="history-box" class="history-box">
+          <div class="history-empty" id="history-empty">Ещё ничего не выпало</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Модальное окно результата -->
+  <div id="modal-overlay" class="fixed inset-0 z-50 flex items-center justify-center px-4 hidden">
+    <div id="modal-box" class="w-full max-w-md p-8 flex flex-col gap-5">
+      <div>
+        <p class="modal-title">КОМБИНАЦИЯ</p>
+        <p class="modal-sub">Результаты этого раунда</p>
+      </div>
+      <ul id="modal-results" class="flex flex-col gap-2"></ul>
+      <button id="modal-close" class="btn-close">ЗАКРЫТЬ</button>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/reels.js"></script>
+  <script src="js/confetti.js"></script>
+  <script src="js/history.js"></script>
+  <script src="js/modal.js"></script>
+  <script src="js/drumSelector.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

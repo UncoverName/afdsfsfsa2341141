@@ -1,0 +1,546 @@
+/* ════════════════════════════════════════════
+   BASE
+════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Press Start 2P', monospace; background: #0a0a0f; }
+
+/* ════════════════════════════════════════════
+   BACKGROUND BLOBS
+════════════════════════════════════════════ */
+.blob { position: fixed; border-radius: 50%; pointer-events: none; filter: blur(120px); }
+
+/* ════════════════════════════════════════════
+   REELS FRAME (витрина)
+════════════════════════════════════════════ */
+.reels-frame {
+  background: #050508;
+  border: 4px solid #2a2a38;
+  box-shadow:
+    inset 0 0 60px rgba(0,0,0,0.95),
+    inset 0 4px 12px rgba(0,0,0,0.9),
+    0 8px 40px rgba(0,0,0,0.7);
+  overflow: hidden;
+  position: relative;
+  height: 330px; /* = CONFIG.cellH × 3 */
+}
+.reels-frame::before,
+.reels-frame::after {
+  content: ''; position: absolute; left: 0; right: 0;
+  height: 80px; z-index: 9; pointer-events: none;
+}
+.reels-frame::before { top: 0;    background: linear-gradient(to bottom, #050508, transparent); }
+.reels-frame::after  { bottom: 0; background: linear-gradient(to top,    #050508, transparent); }
+
+.win-line {
+  position: absolute; left: 0; right: 0;
+  top: 50%; transform: translateY(-50%);
+  height: 110px; /* = CONFIG.cellH */
+  pointer-events: none; z-index: 10;
+  border-top: 2px solid rgba(200,200,220,0.15);
+  border-bottom: 2px solid rgba(200,200,220,0.15);
+  background: rgba(255,255,255,0.018);
+}
+
+/* ════════════════════════════════════════════
+   REEL (один барабан)
+════════════════════════════════════════════ */
+.reel-wrap { flex: 1; min-width: 0; height: 100%; position: relative; overflow: hidden; }
+.reel-wrap + .reel-wrap::before {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 4px; z-index: 11;
+  background: linear-gradient(to bottom, transparent 0%, #2a2a40 15%, #3a3a52 50%, #2a2a40 85%, transparent 100%);
+}
+.reel-strip { display: flex; flex-direction: column; align-items: center; width: 100%; will-change: transform; }
+.reel-cell {
+  width: 100%; height: 110px; min-height: 110px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0 10px;
+  font-family: 'Press Start 2P', monospace; font-size: 0.6rem;
+  color: rgba(255,255,255,0.65); text-align: center; line-height: 1.6;
+  letter-spacing: 0.02em; user-select: none;
+}
+
+/* ════════════════════════════════════════════
+   DRUM COUNT BUTTONS
+════════════════════════════════════════════ */
+.drum-btn {
+  padding: 10px 0; flex: 1;
+  font-family: 'Press Start 2P', monospace; font-size: 0.7rem;
+  background: rgba(255,255,255,0.05);
+  border: 2px solid rgba(255,255,255,0.1);
+  color: rgba(255,255,255,0.4);
+  cursor: pointer; outline: none;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.drum-btn:hover  { background: rgba(255,255,255,0.09); color: rgba(255,255,255,0.75); }
+.drum-btn.active { background: rgba(255,255,255,0.13); border-color: rgba(255,255,255,0.3); color: #fff; }
+.drum-btn:first-child { border-radius: 8px 0 0 8px; }
+.drum-btn:last-child  { border-radius: 0 8px 8px 0; }
+.drum-btn + .drum-btn { border-left: none; }
+
+/* ════════════════════════════════════════════
+   SPIN BUTTON
+════════════════════════════════════════════ */
+@keyframes subtleGlow {
+  0%,100% { box-shadow: 0 0 18px 3px rgba(150,150,180,0.2), 0 6px 24px rgba(0,0,0,0.6); }
+  50%      { box-shadow: 0 0 32px 8px rgba(170,170,200,0.3), 0 6px 32px rgba(0,0,0,0.6); }
+}
+.btn-spin {
+  background: linear-gradient(135deg, #333342 0%, #1e1e2a 60%, #17171f 100%);
+  border: 2px solid rgba(255,255,255,0.16);
+  border-top-color: rgba(255,255,255,0.26);
+  animation: subtleGlow 2.8s ease-in-out infinite;
+  transition: opacity 0.25s, transform 0.1s;
+  color: rgba(255,255,255,0.9);
+  font-family: 'Press Start 2P', monospace;
+  font-size: 0.75rem; letter-spacing: 0.1em;
+  border-radius: 10px; padding: 16px 0;
+  width: 100%; cursor: pointer; outline: none;
+}
+.btn-spin:active   { transform: scale(0.97); }
+.btn-spin:disabled { opacity: 0.35; animation: none; cursor: not-allowed; }
+
+/* ════════════════════════════════════════════
+   MODAL
+════════════════════════════════════════════ */
+#modal-overlay { background: rgba(0,0,0,0.78); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+#modal-box {
+  background: rgba(12,12,18,0.97);
+  border: 2px solid rgba(255,255,255,0.12);
+  border-radius: 16px; box-shadow: 0 30px 100px rgba(0,0,0,0.9);
+}
+@keyframes modalIn {
+  from { opacity: 0; transform: scale(0.88) translateY(14px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+.modal-animate { animation: modalIn 0.3s cubic-bezier(0.34,1.5,0.64,1) forwards; }
+
+.modal-title       { font-family: 'Press Start 2P', monospace; font-size: 0.75rem; color: rgba(255,255,255,0.9); text-align: center; letter-spacing: 0.08em; line-height: 1.8; }
+.modal-sub         { font-family: 'Press Start 2P', monospace; font-size: 0.45rem; color: rgba(255,255,255,0.3); text-align: center; margin-top: 6px; letter-spacing: 0.06em; }
+.result-slot-label { font-family: 'Press Start 2P', monospace; font-size: 0.45rem; color: rgba(255,255,255,0.3); letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; }
+.result-slot-value { font-family: 'Press Start 2P', monospace; font-size: 0.55rem; color: rgba(255,255,255,0.85); line-height: 1.6; }
+
+.btn-close {
+  font-family: 'Press Start 2P', monospace; font-size: 0.6rem;
+  width: 100%; padding: 12px 0; border-radius: 10px;
+  background: rgba(255,255,255,0.07);
+  border: 2px solid rgba(255,255,255,0.12);
+  color: rgba(255,255,255,0.7);
+  cursor: pointer; outline: none; letter-spacing: 0.08em;
+  transition: background 0.15s, color 0.15s;
+}
+.btn-close:hover { background: rgba(255,255,255,0.13); color: #fff; }
+
+/* ════════════════════════════════════════════
+   HISTORY
+════════════════════════════════════════════ */
+.history-box {
+  background: #050508; border: 4px solid #2a2a38;
+  box-shadow: inset 0 0 30px rgba(0,0,0,0.8), 0 8px 30px rgba(0,0,0,0.5);
+  overflow-y: auto; max-height: 220px;
+  scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.12) transparent;
+}
+.history-box::-webkit-scrollbar       { width: 4px; }
+.history-box::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 2px; }
+
+@keyframes histRowIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.history-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.05); animation: histRowIn 0.35s ease-out forwards; }
+.history-row:last-child { border-bottom: none; }
+.history-num   { font-family: 'Press Start 2P', monospace; font-size: 0.38rem; color: rgba(255,255,255,0.2); white-space: nowrap; padding-top: 2px; min-width: 28px; }
+.history-slots { display: flex; flex-wrap: wrap; gap: 5px; }
+.history-tag   { font-family: 'Press Start 2P', monospace; font-size: 0.38rem; color: rgba(255,255,255,0.7); background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; padding: 3px 6px; line-height: 1.5; }
+.history-empty { font-family: 'Press Start 2P', monospace; font-size: 0.38rem; color: rgba(255,255,255,0.18); text-align: center; padding: 24px 0; letter-spacing: 0.1em; }
+
+/* ════════════════════════════════════════════
+   MISC
+════════════════════════════════════════════ */
+.section-label { font-family: 'Press Start 2P', monospace; font-size: 0.45rem; color: rgba(255,255,255,0.25); letter-spacing: 0.2em; text-transform: uppercase; text-align: center; }
+
+@keyframes cfFall {
+  0%   { transform: translateY(-20px) rotate(0deg);   opacity: 1; }
+  100% { transform: translateY(120vh)  rotate(720deg); opacity: 0; }
+}
+.cf { position: fixed; width: 7px; height: 7px; border-radius: 1px; pointer-events: none; z-index: 9999; animation: cfFall linear forwards; }
+
+@keyframes reelIn {
+  from { opacity: 0; clip-path: inset(0 50% 0 50%); }
+  to   { opacity: 1; clip-path: inset(0 0% 0 0%); }
+}
+.reel-appear { animation: reelIn 0.3s ease-out forwards; }
+
+/* ════════════════════════════════════════════
+   NAV BAR
+════════════════════════════════════════════ */
+.nav-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 10px 20px;
+  background: rgba(5,5,8,0.96);
+  border-bottom: 2px solid rgba(255,255,255,0.07);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.nav-btn {
+  font-family: 'Press Start 2P', monospace; font-size: 0.55rem; letter-spacing: 0.1em;
+  padding: 9px 22px; border-radius: 8px;
+  background: rgba(255,255,255,0.05);
+  border: 2px solid rgba(255,255,255,0.1);
+  color: rgba(255,255,255,0.4);
+  cursor: pointer; outline: none; text-decoration: none; display: inline-block;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.nav-btn:hover  { background: rgba(255,255,255,0.09); color: rgba(255,255,255,0.75); }
+.nav-btn.active { background: rgba(255,255,255,0.13); border-color: rgba(255,255,255,0.3); color: #fff; }
+
+/* ════════════════════════════════════════════
+   PVP — CONTROLS
+════════════════════════════════════════════ */
+.pvp-search {
+  font-family: 'Press Start 2P', monospace; font-size: 0.45rem; letter-spacing: 0.05em;
+  background: #050508; border: 2px solid #2a2a38; border-radius: 8px;
+  color: rgba(255,255,255,0.8); padding: 12px 14px; outline: none;
+  transition: border-color 0.15s;
+}
+.pvp-search::placeholder { color: rgba(255,255,255,0.2); }
+.pvp-search:focus { border-color: rgba(255,255,255,0.25); }
+
+.btn-filter, .btn-create {
+  font-family: 'Press Start 2P', monospace; font-size: 0.5rem; letter-spacing: 0.08em;
+  padding: 12px 16px; border-radius: 8px; cursor: pointer; outline: none;
+  border: 2px solid rgba(255,255,255,0.1);
+  transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+.btn-filter {
+  background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.5);
+}
+.btn-filter:hover, .btn-filter.active { background: rgba(255,255,255,0.11); color: #fff; border-color: rgba(255,255,255,0.25); }
+
+.btn-create {
+  background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.85);
+  border-color: rgba(255,255,255,0.2);
+}
+.btn-create:hover { background: rgba(255,255,255,0.17); color: #fff; border-color: rgba(255,255,255,0.35); }
+
+.filter-panel {
+  background: #050508; border: 2px solid #2a2a38; border-radius: 10px; padding: 16px;
+}
+
+/* ════════════════════════════════════════════
+   PVP — TAGS
+════════════════════════════════════════════ */
+.pvp-tag {
+  font-family: 'Press Start 2P', monospace; font-size: 0.4rem; letter-spacing: 0.06em;
+  padding: 6px 10px; border-radius: 6px; cursor: pointer; outline: none;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.12);
+  color: rgba(255,255,255,0.45);
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.pvp-tag:hover  { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.8); }
+.pvp-tag.active { background: rgba(255,255,255,0.15); border-color: rgba(255,255,255,0.35); color: #fff; }
+.pvp-tag.small  { font-size: 0.35rem; padding: 4px 8px; cursor: default; pointer-events: none; }
+
+/* ════════════════════════════════════════════
+   PVP — FORM
+════════════════════════════════════════════ */
+.pvp-label {
+  font-family: 'Press Start 2P', monospace; font-size: 0.38rem; letter-spacing: 0.12em;
+  color: rgba(255,255,255,0.28); text-transform: uppercase;
+}
+.pvp-input {
+  font-family: 'Press Start 2P', monospace; font-size: 0.45rem; letter-spacing: 0.05em;
+  background: rgba(255,255,255,0.04); border: 2px solid rgba(255,255,255,0.12); border-radius: 8px;
+  color: rgba(255,255,255,0.85); padding: 12px 14px; outline: none; width: 100%;
+  transition: border-color 0.15s;
+}
+.pvp-input::placeholder { color: rgba(255,255,255,0.2); }
+.pvp-input:focus { border-color: rgba(255,255,255,0.28); }
+
+.pvp-switch-row { display: flex; align-items: center; gap: 10px; }
+.pvp-switch-label {
+  font-family: 'Press Start 2P', monospace; font-size: 0.38rem;
+  color: rgba(255,255,255,0.25); transition: color 0.15s;
+}
+.pvp-switch-label.active { color: rgba(255,255,255,0.85); }
+
+.pvp-switch {
+  position: relative; width: 44px; height: 24px;
+  background: rgba(255,255,255,0.07);
+  border: 2px solid rgba(255,255,255,0.14); border-radius: 12px;
+  cursor: pointer; outline: none;
+  transition: background 0.2s, border-color 0.2s;
+}
+.pvp-switch.on { background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.4); }
+.pvp-switch-thumb {
+  position: absolute; top: 2px; left: 2px;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: rgba(255,255,255,0.45);
+  transition: transform 0.2s cubic-bezier(0.34,1.5,0.64,1), background 0.2s;
+}
+.pvp-switch.on .pvp-switch-thumb { transform: translateX(20px); background: #fff; }
+
+.pvp-error {
+  font-family: 'Press Start 2P', monospace; font-size: 0.38rem;
+  color: rgba(255,100,100,0.8); letter-spacing: 0.06em; text-align: center;
+}
+
+/* ════════════════════════════════════════════
+   PVP — LOBBY CARDS
+════════════════════════════════════════════ */
+@keyframes lobbyCardIn {
+  from { opacity: 0; transform: translateY(-5px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.lobby-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: #050508; border: 2px solid #2a2a38; border-radius: 10px; padding: 14px 16px;
+  animation: lobbyCardIn 0.25s ease-out forwards;
+  transition: border-color 0.15s;
+}
+.lobby-card:hover { border-color: rgba(255,255,255,0.18); }
+.lobby-card-left  { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lobby-card-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
+
+.lobby-name {
+  font-family: 'Press Start 2P', monospace; font-size: 0.55rem;
+  color: rgba(255,255,255,0.85); letter-spacing: 0.06em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px;
+}
+.lobby-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lobby-privacy {
+  font-family: 'Press Start 2P', monospace; font-size: 0.32rem; letter-spacing: 0.06em;
+  padding: 3px 7px; border-radius: 4px;
+}
+.lobby-privacy.pub  { color: rgba(140,200,140,0.8); background: rgba(140,200,140,0.08); border: 1px solid rgba(140,200,140,0.18); }
+.lobby-privacy.priv { color: rgba(200,160,100,0.8); background: rgba(200,160,100,0.08); border: 1px solid rgba(200,160,100,0.18); }
+
+.lobby-players {
+  font-family: 'Press Start 2P', monospace; font-size: 0.5rem;
+  color: rgba(255,255,255,0.35); letter-spacing: 0.08em;
+}
+
+.btn-join {
+  font-family: 'Press Start 2P', monospace; font-size: 0.45rem; letter-spacing: 0.08em;
+  padding: 8px 14px; border-radius: 7px; cursor: pointer; outline: none;
+  background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.18);
+  color: rgba(255,255,255,0.8);
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  white-space: nowrap;
+}
+.btn-join:hover   { background: rgba(255,255,255,0.18); color: #fff; border-color: rgba(255,255,255,0.35); }
+.btn-join.disabled { background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.07); color: rgba(255,255,255,0.2); cursor: not-allowed; }
+
+/* ════════════════════════════════════════════
+   LOBBY PAGE
+════════════════════════════════════════════ */
+.lobby-info-bar {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 18px 24px;
+  background: #050508; border: 2px solid #2a2a38; border-radius: 12px;
+}
+.lobby-title {
+  font-family: 'Press Start 2P', monospace; font-size: 0.75rem;
+  color: rgba(255,255,255,0.9); letter-spacing: 0.08em; text-align: center;
+}
+.lobby-badges { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
+
+/* Player arena */
+.player-arena {
+  display: flex; align-items: stretch; gap: 0;
+  background: #050508; border: 2px solid #2a2a38; border-radius: 12px;
+  overflow: hidden;
+}
+.player-slot {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 14px; padding: 32px 16px;
+  transition: background 0.2s;
+}
+.player-slot.you    { background: rgba(255,255,255,0.03); }
+.player-slot.waiting { background: transparent; }
+
+.player-avatar {
+  width: 80px; height: 80px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Press Start 2P', monospace; font-size: 1.6rem;
+  border: 3px solid rgba(255,255,255,0.15);
+  background: rgba(255,255,255,0.05);
+  position: relative;
+}
+.player-slot.you .player-avatar    { border-color: rgba(255,255,255,0.3); background: rgba(255,255,255,0.08); }
+.player-slot.waiting .player-avatar {
+  border-style: dashed; border-color: rgba(255,255,255,0.1);
+  background: transparent; color: rgba(255,255,255,0.12);
+}
+
+@keyframes waitPulse {
+  0%,100% { opacity: 0.35; }
+  50%     { opacity: 0.7;  }
+}
+.player-slot.waiting .player-avatar { animation: waitPulse 1.8s ease-in-out infinite; }
+
+.player-name-label {
+  font-family: 'Press Start 2P', monospace; font-size: 0.45rem;
+  color: rgba(255,255,255,0.28); letter-spacing: 0.15em; text-transform: uppercase;
+}
+.player-you-badge {
+  font-family: 'Press Start 2P', monospace; font-size: 0.55rem;
+  color: rgba(255,255,255,0.85); letter-spacing: 0.06em;
+}
+.player-wait-text {
+  font-family: 'Press Start 2P', monospace; font-size: 0.38rem;
+  color: rgba(255,255,255,0.22); letter-spacing: 0.1em;
+  animation: waitPulse 1.8s ease-in-out infinite;
+}
+
+.vs-divider {
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: 20px 0;
+  border-left: 2px solid #2a2a38; border-right: 2px solid #2a2a38;
+  min-width: 72px;
+}
+.vs-text {
+  font-family: 'Press Start 2P', monospace; font-size: 1rem;
+  color: rgba(255,255,255,0.1); letter-spacing: 0.15em;
+  flex: 1; display: flex; align-items: center;
+}
+.vs-countdown {
+  font-family: 'Press Start 2P', monospace; font-size: 1.4rem; letter-spacing: 0.05em;
+  color: rgba(255,255,255,0.75);
+  padding-bottom: 4px;
+}
+.vs-countdown.urgent { color: rgba(230,120,120,0.9); }
+
+/* Ready button */
+@keyframes readyGlow {
+  0%,100% { box-shadow: 0 0 18px 3px rgba(150,180,150,0.18), 0 6px 24px rgba(0,0,0,0.6); }
+  50%     { box-shadow: 0 0 32px 8px rgba(160,210,160,0.28), 0 6px 32px rgba(0,0,0,0.6); }
+}
+@keyframes cancelGlow {
+  0%,100% { box-shadow: 0 0 18px 3px rgba(200,60,60,0.2), 0 6px 24px rgba(0,0,0,0.6); }
+  50%     { box-shadow: 0 0 32px 8px rgba(220,80,80,0.32), 0 6px 32px rgba(0,0,0,0.6); }
+}
+.btn-ready {
+  font-family: 'Press Start 2P', monospace; font-size: 0.7rem; letter-spacing: 0.1em;
+  width: 100%; padding: 16px 0; border-radius: 10px; cursor: pointer; outline: none;
+  background: linear-gradient(135deg, #1e2e1e 0%, #131f13 60%, #0f180f 100%);
+  border: 2px solid rgba(140,200,140,0.25);
+  border-top-color: rgba(140,200,140,0.4);
+  color: rgba(180,230,180,0.9);
+  animation: readyGlow 2.8s ease-in-out infinite;
+  transition: opacity 0.2s, transform 0.1s, background 0.2s, border-color 0.2s, color 0.2s;
+}
+.btn-ready:active { transform: scale(0.97); }
+.btn-ready.is-ready {
+  background: linear-gradient(135deg, #2e1414 0%, #1f0d0d 60%, #180a0a 100%);
+  border-color: rgba(200,70,70,0.3);
+  border-top-color: rgba(220,90,90,0.5);
+  color: rgba(230,120,120,0.95);
+  animation: cancelGlow 2.8s ease-in-out infinite;
+}
+.btn-ready:disabled {
+  opacity: 0.5; cursor: not-allowed; animation: none;
+}
+
+/* Leave button */
+.btn-leave {
+  font-family: 'Press Start 2P', monospace; font-size: 0.5rem; letter-spacing: 0.08em;
+  width: 100%; padding: 12px 0; border-radius: 10px; cursor: pointer; outline: none;
+  background: rgba(255,255,255,0.04);
+  border: 2px solid rgba(255,255,255,0.08);
+  color: rgba(255,255,255,0.3);
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.btn-leave:hover { background: rgba(200,80,80,0.1); border-color: rgba(200,80,80,0.25); color: rgba(220,120,120,0.9); }
+
+/* Lobby code */
+.lobby-code-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 12px 16px;
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;
+}
+.lobby-code-label {
+  font-family: 'Press Start 2P', monospace; font-size: 0.35rem;
+  color: rgba(255,255,255,0.25); letter-spacing: 0.12em;
+}
+.lobby-code-value {
+  font-family: 'Press Start 2P', monospace; font-size: 0.65rem;
+  color: rgba(255,255,255,0.6); letter-spacing: 0.2em;
+}
+.btn-copy {
+  font-family: 'Press Start 2P', monospace; font-size: 0.35rem; letter-spacing: 0.06em;
+  padding: 6px 10px; border-radius: 6px; cursor: pointer; outline: none;
+  background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.14);
+  color: rgba(255,255,255,0.5);
+  transition: background 0.15s, color 0.15s;
+}
+.btn-copy:hover   { background: rgba(255,255,255,0.13); color: #fff; }
+.btn-copy.copied  { color: rgba(140,210,140,0.9); border-color: rgba(140,210,140,0.3); }
+
+/* Match start overlay */
+#match-overlay {
+  background: rgba(0,0,0,0.92); backdrop-filter: blur(12px);
+}
+@keyframes matchIn {
+  0%   { opacity: 0; transform: scale(0.7); }
+  60%  { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.match-text {
+  font-family: 'Press Start 2P', monospace; font-size: 1.1rem; letter-spacing: 0.15em;
+  color: #fff; text-align: center; line-height: 1.8;
+  animation: matchIn 0.5s cubic-bezier(0.34,1.5,0.64,1) forwards;
+}
+.match-sub {
+  font-family: 'Press Start 2P', monospace; font-size: 0.4rem; letter-spacing: 0.12em;
+  color: rgba(255,255,255,0.35); text-align: center; margin-top: 12px;
+}
+
+/* ════════════════════════════════════════════
+   LOBBY — MODIFIERS PANEL
+════════════════════════════════════════════ */
+.modifier-panel {
+  background: #050508; border: 2px solid #2a2a38; border-radius: 10px; padding: 16px 18px;
+}
+.modifier-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 9px 6px; cursor: pointer; border-radius: 6px;
+  transition: background 0.12s;
+  user-select: none;
+}
+.modifier-row:hover { background: rgba(255,255,255,0.04); }
+
+.modifier-check {
+  width: 16px; height: 16px; flex-shrink: 0; border-radius: 2px;
+  background: rgba(255,255,255,0.04);
+  border: 2px solid rgba(255,255,255,0.14);
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s, border-color 0.15s;
+  position: relative;
+}
+.modifier-check::after {
+  content: ''; width: 6px; height: 6px; border-radius: 1px;
+  background: transparent;
+  transition: background 0.15s;
+}
+.modifier-check.checked { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.38); }
+.modifier-check.checked::after { background: rgba(255,255,255,0.9); }
+
+.modifier-label {
+  font-family: 'Press Start 2P', monospace; font-size: 0.42rem; letter-spacing: 0.07em;
+  color: rgba(255,255,255,0.35);
+  transition: color 0.15s;
+}
+.modifier-row.active .modifier-label { color: rgba(255,255,255,0.85); }
+.modifier-row.exclusive.active .modifier-label { color: rgba(255,255,255,0.45); font-style: italic; }
+
+/* ════════════════════════════════════════════
+   PVP — ERROR SHAKE
+════════════════════════════════════════════ */
+@keyframes inputShake {
+  0%,100% { transform: translateX(0); }
+  20%,60% { transform: translateX(-5px); }
+  40%,80% { transform: translateX(5px); }
+}
+.pvp-input-error { animation: inputShake 0.35s ease !important; border-color: rgba(255,100,100,0.5) !important; }
